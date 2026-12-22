@@ -1045,7 +1045,7 @@ DeviceTotals = γ device_id; sum(energy_consumed_kwh) -> device_kwh (ENERGY_READ
 - Core queries: 48 of 54 relations.
 - Core and optional queries: 54 of 54 relations.
 - Expected outputs for all 36 queries calculated from the same fixture. All five optimization equivalence checks passed.
-- Actual RelaX query trees: 35/36 original queries and 5/5 optimized queries. Q11 remains pending screenshot verification; its expected row count is 2.
+- Actual RelaX query trees: 36/36 original queries and 5/5 optimized queries.
 - Query trees establish the executed operators and result cardinalities, not full output values or measured speedups. The five rewrites were also independently compared for equivalent results using the fixture.
 - No SQL scripts or website have been created; those are subsequent stages.
 - Syntax reference: https://dbis-uibk.github.io/relax/ and RelaX Help, especially grouping, binary operations and value expressions.

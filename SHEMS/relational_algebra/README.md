@@ -17,8 +17,8 @@
 5. Compare the result with the report. The query trees are in the query_trees directory.
 6. Compare each optimization's Before and After. The final results must be equivalent; the intermediate row counts are not runtime benchmarks.
 
-## Remaining evidence
+## Evidence status
 
-Execute the corrected Q11 (expected two rows), then save the actual tree as query_trees/Q11.webp. The previously supplied Q11 image was a duplicate of Q10 and was intentionally excluded. Preserve its result-table screenshot separately if required by the instructor.
+All 36 query trees are captured. Q11 was executed in RelaX and returned the expected two rows; its tree is [query_trees/Q11.webp](query_trees/Q11.webp).
 
 The final copy-ready queries include the corrected formulations for Q08, Q11, Q28 and OPT03 used during testing.

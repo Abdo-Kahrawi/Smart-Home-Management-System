@@ -12,7 +12,7 @@
 | Q08 | Find rooms with no registered devices | 2 | [Verified tree](query_trees/Q08.webp) |
 | Q09 | Find online controllable devices with their types and rated power | 12 | [Verified tree](query_trees/Q09.webp) |
 | Q10 | List all devices with their rooms, including devices without rooms | 20 | [Verified tree](query_trees/Q10.webp) |
-| Q11 | Find devices needing attention: faulty or scheduled for maintenance | 2 | Pending — correct tree required |
+| Q11 | Find devices needing attention: faulty or scheduled for maintenance | 2 | [Verified tree](query_trees/Q11.webp) |
 | Q12 | Find devices with compatible latest firmware different from the installed version | 11 | [Verified tree](query_trees/Q12.webp) |
 | Q13 | Rank devices by recorded energy consumption | 16 | [Verified tree](query_trees/Q13.webp) |
 | Q14 | Calculate total recorded device energy consumption per home | 3 | [Verified tree](query_trees/Q14.webp) |
@@ -39,7 +39,7 @@
 | Q35 | List open system events with optional devices | 2 | [Verified tree](query_trees/Q35.webp) |
 | Q36 | List device-specific active monitoring thresholds | 4 | [Verified tree](query_trees/Q36.webp) |
 
-The 35 linked query trees confirm execution and row count. The full result values were calculated independently; the screenshots are trees, not complete result tables.
+The 36 linked query trees confirm execution and row count. The full result values were calculated independently; the screenshots are trees, not complete result tables.
 
 # Optimization evidence
 
