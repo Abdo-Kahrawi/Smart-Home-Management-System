@@ -1,0 +1,696 @@
+group: SHEMS - Sample Dataset
+description: Educational synthetic data for the normalized 54-relation Smart Home Energy Management System. Demo data only.
+
+USER = {user_id:number, first_name:string, last_name:string, email:string, birthdate:date, phone_number:string, gender:string, password_hash:string, mfa_method:string, status:string, created_at:string, last_login:string
+  1, 'Mariam', 'Hassan', 'user1@example.test', 1992-04-12, '+200000000001', 'Female', 'DEMO_ONLY_01', 'TOTP', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  2, 'Omar', 'Ali', 'user2@example.test', 1993-04-12, '+200000000002', 'Male', 'DEMO_ONLY_02', 'TOTP', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  3, 'Nour', 'Samir', 'user3@example.test', 1994-04-12, '+200000000003', 'Female', 'DEMO_ONLY_03', 'None', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  4, 'Youssef', 'Adel', 'user4@example.test', 1995-04-12, '+200000000004', 'Male', 'DEMO_ONLY_04', 'TOTP', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  5, 'Salma', 'Ibrahim', 'user5@example.test', 1996-04-12, '+200000000005', 'Female', 'DEMO_ONLY_05', 'None', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  6, 'Adam', 'Omar', 'user6@example.test', 2014-05-10, '+200000000006', 'Male', 'DEMO_ONLY_06', 'None', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+  7, 'Laila', 'Mahmoud', 'user7@example.test', 1998-04-12, '+200000000007', 'Female', 'DEMO_ONLY_07', 'None', 'Suspended', '2026-10-01', '2026-12-05 14:00:00'
+  8, 'Hana', 'Kamal', 'user8@example.test', 1999-04-12, '+200000000008', 'Female', 'DEMO_ONLY_08', 'TOTP', 'Active', '2026-10-01', '2026-12-20 09:00:00'
+}
+
+ROLE = {role_id:number, role_name:string, description:string, is_system_role:boolean
+  1, 'Home Owner', 'Manage home and devices', true
+  2, 'Resident', 'Use authorized devices', true
+  3, 'Guest', 'Temporary access', true
+  4, 'Child', 'Restricted device control', true
+}
+
+PERMISSION = {permission_id:number, permission_code:string, resource_type:string, risk_level:string, description:string
+  1, 'device:view', 'Device', 'Low', 'View devices'
+  2, 'device:control', 'Device', 'Medium', 'Control devices'
+  3, 'device:manage', 'Device', 'High', 'Register or edit devices'
+  4, 'room:view', 'Room', 'Low', 'View assigned rooms'
+  5, 'automation:manage', 'Automation', 'High', 'Manage automation'
+  6, 'billing:view', 'Billing', 'Medium', 'View energy bills'
+  7, 'device:unlock', 'Device', 'Critical', 'Unlock permitted devices'
+}
+
+USER_ROLE = {user_id:number, home_id:number, role_id:number, status:string, valid_from:date, valid_until:date
+  1, 1, 1, 'Active', 2026-11-01, null
+  2, 2, 1, 'Active', 2026-11-01, null
+  3, 1, 2, 'Active', 2026-11-01, null
+  3, 2, 3, 'Active', 2026-11-01, 2026-12-31
+  4, 3, 1, 'Active', 2026-11-01, null
+  5, 2, 2, 'Active', 2026-11-01, null
+  6, 1, 4, 'Active', 2026-11-01, null
+  7, 3, 3, 'Revoked', 2026-11-01, 2026-12-10
+  8, 4, 1, 'Active', 2026-11-01, null
+  1, 3, 3, 'Active', 2026-11-01, 2026-12-31
+}
+
+ROLE_PERMISSION = {role_id:number, permission_id:number
+  1, 1
+  1, 2
+  1, 3
+  1, 4
+  1, 5
+  1, 6
+  1, 7
+  2, 1
+  2, 2
+  2, 4
+  2, 6
+  3, 1
+  3, 4
+  4, 1
+  4, 4
+}
+
+ACCESS_GRANT = {access_grant_id:number, valid_from:date, valid_until:date, status:string, user_id:number, home_id:number, room_id:number, zone_id:number
+  1, 2026-12-01, 2026-12-31, 'Active', 3, 2, 5, null
+  2, 2026-12-01, 2026-12-31, 'Active', 3, 2, null, 3
+  3, 2026-12-01, 2026-12-31, 'Active', 6, 1, 3, null
+  4, 2026-11-01, 2026-12-10, 'Revoked', 7, 3, null, 5
+  5, 2026-12-01, 2026-12-31, 'Active', 1, 3, null, 5
+}
+
+AUDIT_LOG = {log_id:number, timestamp:string, actor_type:string, action_type:string, old_value:string, new_value:string, status:string, home_id:number, device_id:number, actor_id:number
+  1, '2026-12-19 18:00:00', 'User', 'Turn ON', 'OFF', 'ON', 'Success', 1, 1, 1
+  2, '2026-12-20 22:00:00', 'Automation', 'Turn OFF', 'ON', 'OFF', 'Success', 1, 1, null
+  3, '2026-12-20 16:00:00', 'User', 'Turn ON', 'OFF', 'OFF', 'Failure', 1, 4, 1
+  4, '2026-12-20 14:00:00', 'User', 'Set Temperature', '27', '25', 'Success', 2, 8, 2
+  5, '2026-12-19 10:00:00', 'Device', 'Status change', 'Online', 'Faulty', 'Success', 3, 18, null
+  6, '2026-12-20 09:00:00', 'System', 'Login audit', null, 'Authenticated', 'Success', 1, null, null
+}
+
+HOME = {home_id:number, home_name:string, address:string, country:string, postal_code:string, home_type:string, created_at:string, status:string
+  1, 'Nile House', 'Demo Street 1', 'Egypt', '11511', 'Residential', '2026-10-01', 'Active'
+  2, 'Sea View Home', 'Demo Street 2', 'Egypt', '21500', 'Residential', '2026-10-01', 'Active'
+  3, 'Green Villa', 'Demo Street 3', 'Egypt', '32511', 'Residential', '2026-11-01', 'Active'
+  4, 'Studio Flat', 'Demo Street 4', 'Egypt', '11511', 'Residential', '2026-11-01', 'Inactive'
+}
+
+POSTAL_AREA = {country:string, postal_code:string, city:string
+  'Egypt', '11511', 'Cairo'
+  'Egypt', '21500', 'Alexandria'
+  'Egypt', '32511', 'Shebin El-Kom'
+}
+
+FLOOR = {floor_id:number, floor_name:string, floor_number:number, description:string, home_id:number
+  1, 'Ground Floor', 0, 'Common living area', 1
+  2, 'First Floor', 1, 'Bedrooms', 1
+  3, 'Ground Floor', 0, 'Main floor', 2
+  4, 'Ground Floor', 0, 'Main floor', 3
+  5, 'First Floor', 1, 'Private floor', 3
+  6, 'Ground Floor', 0, 'Studio level', 4
+}
+
+ROOM = {room_id:number, room_name:string, room_type:string, description:string, status:string, floor_id:number
+  1, 'Living Room', 'Living Room', 'Living Room area', 'Active', 1
+  2, 'Kitchen', 'Kitchen', 'Kitchen area', 'Active', 1
+  3, 'Bedroom', 'Bedroom', 'Bedroom area', 'Active', 2
+  4, 'Study', 'Study', 'Study area', 'Active', 2
+  5, 'Living Room', 'Living Room', 'Living Room area', 'Active', 3
+  6, 'Kitchen', 'Kitchen', 'Kitchen area', 'Active', 3
+  7, 'Balcony', 'Outdoor', 'Balcony area', 'Active', 3
+  8, 'Living Room', 'Living Room', 'Living Room area', 'Active', 4
+  9, 'Bedroom', 'Bedroom', 'Bedroom area', 'Active', 5
+  10, 'Garage', 'Garage', 'Garage area', 'Active', 4
+  11, 'Studio', 'Living Room', 'Studio area', 'Inactive', 6
+}
+
+ZONE = {zone_id:number, zone_name:string, description:string, home_id:number
+  1, 'Common Zone', 'Common Zone rooms', 1
+  2, 'Private Zone', 'Private Zone rooms', 1
+  3, 'Living Zone', 'Living Zone rooms', 2
+  4, 'Outdoor Zone', 'Outdoor Zone rooms', 2
+  5, 'Living Zone', 'Living Zone rooms', 3
+  6, 'Renewable Zone', 'Renewable Zone rooms', 3
+  7, 'Studio Zone', 'Studio Zone rooms', 4
+}
+
+ZONE_ROOM = {zone_id:number, room_id:number
+  1, 1
+  1, 2
+  2, 3
+  2, 4
+  3, 5
+  3, 6
+  4, 7
+  5, 8
+  5, 9
+  6, 10
+  7, 11
+}
+
+DEVICE_TYPE = {device_type_id:number, type_name:string, description:string, energy_monitoring_supported:boolean, controllable:boolean
+  1, 'Light', 'Smart lighting', true, true
+  2, 'AC', 'Air conditioner', true, true
+  3, 'Refrigerator', 'Cooling appliance', true, false
+  4, 'TV', 'Smart television', true, true
+  5, 'Plug', 'Smart power plug', true, true
+  6, 'Inverter', 'DC to AC inverter', true, true
+  7, 'Battery', 'Energy storage', true, false
+  8, 'EV Charger', 'Electric vehicle charger', true, true
+  9, 'Hub', 'Home controller', true, true
+}
+
+DEVICE_MODEL = {manufacturer:string, model:string, device_type_id:number, power_rating:number
+  'DemoTech', 'LED-12', 1, 12
+  'DemoTech', 'AC-1500', 2, 1500
+  'FrostLab', 'FR-180', 3, 180
+  'VisionLab', 'TV-110', 4, 110
+  'DemoTech', 'PLUG-2000', 5, 2000
+  'SolarLab', 'INV-5000', 6, 5000
+  'SolarLab', 'BAT-5000', 7, 2500
+  'ChargeLab', 'EV-3600', 8, 3600
+  'DemoTech', 'HUB-10', 9, 10
+}
+
+DEVICE = {device_id:number, device_name:string, serial_number:string, manufacturer:string, model:string, installation_date:date, status:string, firmware_version:string, room_id:number, home_id:number
+  1, 'Living Light', 'SHEMS-SN-0001', 'DemoTech', 'LED-12', 2026-11-01, 'Online', '2.0', 1, 1
+  2, 'Living AC', 'SHEMS-SN-0002', 'DemoTech', 'AC-1500', 2026-11-01, 'Online', '1.0', 1, 1
+  3, 'Kitchen Fridge', 'SHEMS-SN-0003', 'FrostLab', 'FR-180', 2026-11-01, 'Online', '1.0', 2, 1
+  4, 'Bedroom Light', 'SHEMS-SN-0004', 'DemoTech', 'LED-12', 2026-11-01, 'Offline', '1.0', 3, 1
+  5, 'Living TV', 'SHEMS-SN-0005', 'VisionLab', 'TV-110', 2026-11-01, 'Online', '1.0', 1, 1
+  6, 'Study Plug', 'SHEMS-SN-0006', 'DemoTech', 'PLUG-2000', 2026-11-01, 'Faulty', '1.0', null, 1
+  7, 'Home Hub', 'SHEMS-SN-0007', 'DemoTech', 'HUB-10', 2026-11-01, 'Online', '2.0', null, 1
+  8, 'Sea Living AC', 'SHEMS-SN-0008', 'DemoTech', 'AC-1500', 2026-11-01, 'Online', '2.0', 5, 2
+  9, 'Sea Kitchen Fridge', 'SHEMS-SN-0009', 'FrostLab', 'FR-180', 2026-11-01, 'Online', '1.0', 6, 2
+  10, 'Sea Living Light', 'SHEMS-SN-0010', 'DemoTech', 'LED-12', 2026-11-01, 'Online', '2.0', 5, 2
+  11, 'Balcony Light', 'SHEMS-SN-0011', 'DemoTech', 'LED-12', 2026-11-01, 'Offline', '1.0', 7, 2
+  12, 'EV Charger', 'SHEMS-SN-0012', 'ChargeLab', 'EV-3600', 2026-11-01, 'Online', '2.0', null, 2
+  13, 'Villa Living Light', 'SHEMS-SN-0013', 'DemoTech', 'LED-12', 2026-11-01, 'Online', '2.0', 8, 3
+  14, 'Villa Bedroom AC', 'SHEMS-SN-0014', 'DemoTech', 'AC-1500', 2026-11-01, 'Online', '1.0', 9, 3
+  15, 'Villa Inverter', 'SHEMS-SN-0015', 'SolarLab', 'INV-5000', 2026-11-01, 'Online', '2.0', 10, 3
+  16, 'Villa Battery', 'SHEMS-SN-0016', 'SolarLab', 'BAT-5000', 2026-11-01, 'Online', '1.0', 10, 3
+  17, 'Villa Plug', 'SHEMS-SN-0017', 'DemoTech', 'PLUG-2000', 2026-11-01, 'Online', '2.0', 8, 3
+  18, 'Villa TV', 'SHEMS-SN-0018', 'VisionLab', 'TV-110', 2026-11-01, 'Faulty', '1.0', 8, 3
+  19, 'Sea Inverter', 'SHEMS-SN-0019', 'SolarLab', 'INV-5000', 2026-11-01, 'Online', '2.0', null, 2
+  20, 'Sea Battery', 'SHEMS-SN-0020', 'SolarLab', 'BAT-5000', 2026-11-01, 'Online', '1.0', null, 2
+}
+
+DEVICE_STATE = {device_id:number, state_id:number, state_time:string, power_state:string, current_value:number, temperature:number, brightness:number, mode:string
+  1, 1, '2026-12-18 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  1, 2, '2026-12-19 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  1, 3, '2026-12-20 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  2, 1, '2026-12-18 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  2, 2, '2026-12-19 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  2, 3, '2026-12-20 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  3, 1, '2026-12-18 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  3, 2, '2026-12-19 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  3, 3, '2026-12-20 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  4, 1, '2026-12-18 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  4, 2, '2026-12-19 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  4, 3, '2026-12-20 18:00:00', 'OFF', 0, null, 0, 'Standby'
+  5, 1, '2026-12-18 18:00:00', 'ON', 55.0, null, null, 'Normal'
+  5, 2, '2026-12-19 18:00:00', 'ON', 55.0, null, null, 'Normal'
+  5, 3, '2026-12-20 18:00:00', 'ON', 55.0, null, null, 'Normal'
+  6, 1, '2026-12-18 18:00:00', 'OFF', 0, null, null, 'Standby'
+  6, 2, '2026-12-19 18:00:00', 'OFF', 0, null, null, 'Standby'
+  6, 3, '2026-12-20 18:00:00', 'OFF', 0, null, null, 'Standby'
+  7, 1, '2026-12-18 18:00:00', 'ON', 5.0, null, null, 'Normal'
+  7, 2, '2026-12-19 18:00:00', 'ON', 5.0, null, null, 'Normal'
+  7, 3, '2026-12-20 18:00:00', 'ON', 5.0, null, null, 'Normal'
+  8, 1, '2026-12-18 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  8, 2, '2026-12-19 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  8, 3, '2026-12-20 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  9, 1, '2026-12-18 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  9, 2, '2026-12-19 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  9, 3, '2026-12-20 18:00:00', 'ON', 90.0, null, null, 'Normal'
+  10, 1, '2026-12-18 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  10, 2, '2026-12-19 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  10, 3, '2026-12-20 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  11, 1, '2026-12-18 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  11, 2, '2026-12-19 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  11, 3, '2026-12-20 18:00:00', 'OFF', 0, null, 0, 'Standby'
+  12, 1, '2026-12-18 18:00:00', 'ON', 1800.0, null, null, 'Normal'
+  12, 2, '2026-12-19 18:00:00', 'ON', 1800.0, null, null, 'Normal'
+  12, 3, '2026-12-20 18:00:00', 'ON', 1800.0, null, null, 'Normal'
+  13, 1, '2026-12-18 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  13, 2, '2026-12-19 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  13, 3, '2026-12-20 18:00:00', 'ON', 6.0, null, 75, 'Normal'
+  14, 1, '2026-12-18 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  14, 2, '2026-12-19 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  14, 3, '2026-12-20 18:00:00', 'ON', 750.0, 24, null, 'Normal'
+  17, 1, '2026-12-18 18:00:00', 'ON', 1000.0, null, null, 'Normal'
+  17, 2, '2026-12-19 18:00:00', 'ON', 1000.0, null, null, 'Normal'
+  17, 3, '2026-12-20 18:00:00', 'ON', 1000.0, null, null, 'Normal'
+  18, 1, '2026-12-18 18:00:00', 'OFF', 0, null, null, 'Standby'
+  18, 2, '2026-12-19 18:00:00', 'OFF', 0, null, null, 'Standby'
+  18, 3, '2026-12-20 18:00:00', 'OFF', 0, null, null, 'Standby'
+  15, 1, '2026-12-20 18:00:00', 'ON', null, null, null, 'Normal'
+  16, 1, '2026-12-20 18:00:00', 'ON', null, null, null, 'Normal'
+  19, 1, '2026-12-20 18:00:00', 'ON', null, null, null, 'Normal'
+  20, 1, '2026-12-20 18:00:00', 'ON', null, null, null, 'Normal'
+}
+
+DEVICE_CONNECTION = {device_id:number, connection_num:number, connection_type:string, network_name:string, ip_address:string, connected_at:string, disconnected_at:string, status:string
+  1, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.1', '2026-12-17 08:00:00', null, 'Connected'
+  2, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.2', '2026-12-17 08:00:00', null, 'Connected'
+  3, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.3', '2026-12-17 08:00:00', null, 'Connected'
+  4, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.4', '2026-12-17 08:00:00', '2026-12-20 08:00:00', 'Disconnected'
+  5, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.5', '2026-12-17 08:00:00', null, 'Connected'
+  6, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.6', '2026-12-17 08:00:00', '2026-12-20 08:00:00', 'Disconnected'
+  7, 1, 'Wi-Fi', 'DemoHome1', '192.0.2.7', '2026-12-17 08:00:00', null, 'Connected'
+  8, 1, 'Wi-Fi', 'DemoHome2', '192.0.2.8', '2026-12-17 08:00:00', null, 'Connected'
+  9, 1, 'Wi-Fi', 'DemoHome2', '192.0.2.9', '2026-12-17 08:00:00', null, 'Connected'
+  10, 1, 'Wi-Fi', 'DemoHome2', '192.0.2.10', '2026-12-17 08:00:00', null, 'Connected'
+  11, 1, 'Wi-Fi', 'DemoHome2', '192.0.2.11', '2026-12-17 08:00:00', '2026-12-20 08:00:00', 'Disconnected'
+  12, 1, 'Wi-Fi', 'DemoHome2', '192.0.2.12', '2026-12-17 08:00:00', null, 'Connected'
+  13, 1, 'Wi-Fi', 'DemoHome3', '192.0.2.13', '2026-12-17 08:00:00', null, 'Connected'
+  14, 1, 'Wi-Fi', 'DemoHome3', '192.0.2.14', '2026-12-17 08:00:00', null, 'Connected'
+  17, 1, 'Wi-Fi', 'DemoHome3', '192.0.2.17', '2026-12-17 08:00:00', null, 'Connected'
+  18, 1, 'Wi-Fi', 'DemoHome3', '192.0.2.18', '2026-12-17 08:00:00', '2026-12-20 08:00:00', 'Disconnected'
+  15, 1, 'Ethernet', 'DemoDER', '192.0.2.15', '2026-12-17 08:00:00', null, 'Connected'
+  16, 1, 'Ethernet', 'DemoDER', '192.0.2.16', '2026-12-17 08:00:00', null, 'Connected'
+  19, 1, 'Ethernet', 'DemoDER', '192.0.2.19', '2026-12-17 08:00:00', null, 'Connected'
+  20, 1, 'Ethernet', 'DemoDER', '192.0.2.20', '2026-12-17 08:00:00', null, 'Connected'
+  4, 2, 'Wi-Fi', 'DemoHome1', '192.0.2.104', '2026-12-21 08:00:00', '2026-12-21 09:00:00', 'Disconnected'
+}
+
+DEVICE_COMMAND = {device_id:number, command_num:number, command_type:string, command_value:string, issued_at:string, executed_at:string, status:string, issued_by:number
+  1, 1, 'Turn ON', 'ON', '2026-12-19 18:00:00', '2026-12-19 18:01:00', 'Successful', 1
+  1, 2, 'Turn OFF', 'OFF', '2026-12-20 22:00:00', '2026-12-20 22:01:00', 'Successful', null
+  2, 1, 'Set Temperature', '24', '2026-12-20 12:00:00', '2026-12-20 12:01:00', 'Successful', 3
+  4, 1, 'Turn ON', 'ON', '2026-12-20 16:00:00', null, 'Failed', 1
+  6, 1, 'Turn ON', 'ON', '2026-12-20 19:00:00', null, 'Failed', 1
+  8, 1, 'Set Temperature', '25', '2026-12-20 14:00:00', '2026-12-20 14:01:00', 'Successful', 2
+  13, 1, 'Turn ON', 'ON', '2026-12-20 18:00:00', '2026-12-20 18:01:00', 'Successful', 4
+  17, 1, 'Turn OFF', 'OFF', '2026-12-22 20:00:00', null, 'Pending', 4
+}
+
+DEVICE_MAINTENANCE = {maintenance_id:number, maintenance_type:string, description:string, scheduled_date:date, completed_date:date, cost:number, status:string, device_id:number
+  1, 'Repair', 'Inspect faulty plug', 2026-12-23, null, 150, 'Scheduled', 6
+  2, 'Inspection', 'AC service', 2026-12-15, 2026-12-15, 300, 'Completed', 2
+  3, 'Repair', 'TV diagnostics', 2026-12-24, null, 200, 'Scheduled', 18
+  4, 'Inspection', 'Inverter safety inspection', 2026-12-17, 2026-12-17, 400, 'Completed', 15
+}
+
+FIRMWARE = {firmware_id:number, version_number:string, release_date:date, download_location:string, is_latest:boolean
+  1, '1.0', 2026-09-01, 'https://example.test/firmware/v1', false
+  2, '2.0', 2026-12-01, 'https://example.test/firmware/v2', true
+}
+
+FIRMWARE_COMPATIBILITY = {firmware_id:number, device_type_id:number
+  1, 1
+  1, 2
+  1, 3
+  1, 4
+  1, 5
+  1, 6
+  1, 7
+  1, 8
+  1, 9
+  2, 1
+  2, 2
+  2, 3
+  2, 4
+  2, 5
+  2, 6
+  2, 7
+  2, 8
+  2, 9
+}
+
+FIRMWARE_UPDATE = {firmware_id:number, device_id:number, update_num:number, started_at:string, completed_at:string, status:string, initiated_by:number
+  2, 1, 1, '2026-12-05 10:00:00', '2026-12-05 10:05:00', 'Successful', 1
+  2, 2, 1, '2026-12-06 10:00:00', '2026-12-06 10:03:00', 'Failed', 1
+  2, 4, 1, '2026-12-22 09:00:00', null, 'Pending', 1
+  2, 8, 1, '2026-12-06 10:00:00', '2026-12-06 10:04:00', 'Successful', 2
+  2, 15, 1, '2026-12-07 09:00:00', '2026-12-07 09:05:00', 'Successful', 4
+}
+
+ENERGY_READING = {device_id:number, reading_timestamp:string, energy_consumed_kwh:number, power_watts:number, voltage:number, current_ampere:number, reading_source:string
+  1, '2026-12-18 08:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  1, '2026-12-18 18:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  1, '2026-12-19 08:00:00', 0.0078, 7.8, 230, 0.0339, 'Device'
+  1, '2026-12-19 18:00:00', 0.0078, 7.8, 230, 0.0339, 'Device'
+  1, '2026-12-20 08:00:00', 0.009, 9.0, 230, 0.0391, 'Device'
+  1, '2026-12-20 18:00:00', 0.009, 9.0, 230, 0.0391, 'Device'
+  1, '2026-12-21 08:00:00', 0.0042, 4.2, 230, 0.0183, 'Device'
+  1, '2026-12-21 18:00:00', 0.0042, 4.2, 230, 0.0183, 'Device'
+  2, '2026-12-18 08:00:00', 0.975, 975.0, 230, 4.2391, 'Sensor'
+  2, '2026-12-18 18:00:00', 0.975, 975.0, 230, 4.2391, 'Sensor'
+  2, '2026-12-19 08:00:00', 1.125, 1125.0, 230, 4.8913, 'Sensor'
+  2, '2026-12-19 18:00:00', 1.125, 1125.0, 230, 4.8913, 'Sensor'
+  2, '2026-12-20 08:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  2, '2026-12-20 18:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  2, '2026-12-21 08:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  2, '2026-12-21 18:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  3, '2026-12-18 08:00:00', 0.135, 135.0, 230, 0.587, 'Device'
+  3, '2026-12-18 18:00:00', 0.135, 135.0, 230, 0.587, 'Device'
+  3, '2026-12-19 08:00:00', 0.063, 63.0, 230, 0.2739, 'Device'
+  3, '2026-12-19 18:00:00', 0.063, 63.0, 230, 0.2739, 'Device'
+  3, '2026-12-20 08:00:00', 0.081, 81.0, 230, 0.3522, 'Device'
+  3, '2026-12-20 18:00:00', 0.081, 81.0, 230, 0.3522, 'Device'
+  3, '2026-12-21 08:00:00', 0.099, 99.0, 230, 0.4304, 'Device'
+  3, '2026-12-21 18:00:00', 0.099, 99.0, 230, 0.4304, 'Device'
+  4, '2026-12-18 08:00:00', 0.0042, 4.2, 230, 0.0183, 'Sensor'
+  4, '2026-12-18 18:00:00', 0.0042, 4.2, 230, 0.0183, 'Sensor'
+  4, '2026-12-19 08:00:00', 0.0054, 5.4, 230, 0.0235, 'Sensor'
+  4, '2026-12-19 18:00:00', 0.0054, 5.4, 230, 0.0235, 'Sensor'
+  4, '2026-12-20 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  4, '2026-12-20 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  4, '2026-12-21 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  4, '2026-12-21 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  5, '2026-12-18 08:00:00', 0.0495, 49.5, 230, 0.2152, 'Device'
+  5, '2026-12-18 18:00:00', 0.0495, 49.5, 230, 0.2152, 'Device'
+  5, '2026-12-19 08:00:00', 0.0605, 60.5, 230, 0.263, 'Device'
+  5, '2026-12-19 18:00:00', 0.0605, 60.5, 230, 0.263, 'Device'
+  5, '2026-12-20 08:00:00', 0.0715, 71.5, 230, 0.3109, 'Device'
+  5, '2026-12-20 18:00:00', 0.0715, 71.5, 230, 0.3109, 'Device'
+  5, '2026-12-21 08:00:00', 0.0825, 82.5, 230, 0.3587, 'Device'
+  5, '2026-12-21 18:00:00', 0.0825, 82.5, 230, 0.3587, 'Device'
+  6, '2026-12-18 08:00:00', 1.1, 1100.0, 230, 4.7826, 'Sensor'
+  6, '2026-12-18 18:00:00', 1.1, 1100.0, 230, 4.7826, 'Sensor'
+  6, '2026-12-19 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  6, '2026-12-19 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  6, '2026-12-20 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  6, '2026-12-20 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  6, '2026-12-21 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  6, '2026-12-21 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  7, '2026-12-18 08:00:00', 0.0065, 6.5, 230, 0.0283, 'Device'
+  7, '2026-12-18 18:00:00', 0.0065, 6.5, 230, 0.0283, 'Device'
+  7, '2026-12-19 08:00:00', 0.0075, 7.5, 230, 0.0326, 'Device'
+  7, '2026-12-19 18:00:00', 0.0075, 7.5, 230, 0.0326, 'Device'
+  7, '2026-12-20 08:00:00', 0.0035, 3.5, 230, 0.0152, 'Device'
+  7, '2026-12-20 18:00:00', 0.0035, 3.5, 230, 0.0152, 'Device'
+  7, '2026-12-21 08:00:00', 0.0045, 4.5, 230, 0.0196, 'Device'
+  7, '2026-12-21 18:00:00', 0.0045, 4.5, 230, 0.0196, 'Device'
+  8, '2026-12-18 08:00:00', 1.125, 1125.0, 230, 4.8913, 'Sensor'
+  8, '2026-12-18 18:00:00', 1.125, 1125.0, 230, 4.8913, 'Sensor'
+  8, '2026-12-19 08:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  8, '2026-12-19 18:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  8, '2026-12-20 08:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  8, '2026-12-20 18:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  8, '2026-12-21 08:00:00', 0.825, 825.0, 230, 3.587, 'Sensor'
+  8, '2026-12-21 18:00:00', 0.825, 825.0, 230, 3.587, 'Sensor'
+  9, '2026-12-18 08:00:00', 0.063, 63.0, 230, 0.2739, 'Device'
+  9, '2026-12-18 18:00:00', 0.063, 63.0, 230, 0.2739, 'Device'
+  9, '2026-12-19 08:00:00', 0.081, 81.0, 230, 0.3522, 'Device'
+  9, '2026-12-19 18:00:00', 0.081, 81.0, 230, 0.3522, 'Device'
+  9, '2026-12-20 08:00:00', 0.099, 99.0, 230, 0.4304, 'Device'
+  9, '2026-12-20 18:00:00', 0.099, 99.0, 230, 0.4304, 'Device'
+  9, '2026-12-21 08:00:00', 0.117, 117.0, 230, 0.5087, 'Device'
+  9, '2026-12-21 18:00:00', 0.117, 117.0, 230, 0.5087, 'Device'
+  10, '2026-12-18 08:00:00', 0.0054, 5.4, 230, 0.0235, 'Sensor'
+  10, '2026-12-18 18:00:00', 0.0054, 5.4, 230, 0.0235, 'Sensor'
+  10, '2026-12-19 08:00:00', 0.0066, 6.6, 230, 0.0287, 'Sensor'
+  10, '2026-12-19 18:00:00', 0.0066, 6.6, 230, 0.0287, 'Sensor'
+  10, '2026-12-20 08:00:00', 0.0078, 7.8, 230, 0.0339, 'Sensor'
+  10, '2026-12-20 18:00:00', 0.0078, 7.8, 230, 0.0339, 'Sensor'
+  10, '2026-12-21 08:00:00', 0.009, 9.0, 230, 0.0391, 'Sensor'
+  10, '2026-12-21 18:00:00', 0.009, 9.0, 230, 0.0391, 'Sensor'
+  11, '2026-12-18 08:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  11, '2026-12-18 18:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  11, '2026-12-19 08:00:00', 0.0078, 7.8, 230, 0.0339, 'Device'
+  11, '2026-12-19 18:00:00', 0.0078, 7.8, 230, 0.0339, 'Device'
+  11, '2026-12-20 08:00:00', 0.0, 0, 230, 0.0, 'Device'
+  11, '2026-12-20 18:00:00', 0.0, 0, 230, 0.0, 'Device'
+  11, '2026-12-21 08:00:00', 0.0, 0, 230, 0.0, 'Device'
+  11, '2026-12-21 18:00:00', 0.0, 0, 230, 0.0, 'Device'
+  12, '2026-12-18 08:00:00', 2.34, 2340.0, 230, 10.1739, 'Sensor'
+  12, '2026-12-18 18:00:00', 2.34, 2340.0, 230, 10.1739, 'Sensor'
+  12, '2026-12-19 08:00:00', 2.7, 2700.0, 230, 11.7391, 'Sensor'
+  12, '2026-12-19 18:00:00', 2.7, 2700.0, 230, 11.7391, 'Sensor'
+  12, '2026-12-20 08:00:00', 1.26, 1260.0, 230, 5.4783, 'Sensor'
+  12, '2026-12-20 18:00:00', 1.26, 1260.0, 230, 5.4783, 'Sensor'
+  12, '2026-12-21 08:00:00', 1.62, 1620.0, 230, 7.0435, 'Sensor'
+  12, '2026-12-21 18:00:00', 1.62, 1620.0, 230, 7.0435, 'Sensor'
+  13, '2026-12-18 08:00:00', 0.009, 9.0, 230, 0.0391, 'Device'
+  13, '2026-12-18 18:00:00', 0.009, 9.0, 230, 0.0391, 'Device'
+  13, '2026-12-19 08:00:00', 0.0042, 4.2, 230, 0.0183, 'Device'
+  13, '2026-12-19 18:00:00', 0.0042, 4.2, 230, 0.0183, 'Device'
+  13, '2026-12-20 08:00:00', 0.0054, 5.4, 230, 0.0235, 'Device'
+  13, '2026-12-20 18:00:00', 0.0054, 5.4, 230, 0.0235, 'Device'
+  13, '2026-12-21 08:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  13, '2026-12-21 18:00:00', 0.0066, 6.6, 230, 0.0287, 'Device'
+  14, '2026-12-18 08:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  14, '2026-12-18 18:00:00', 0.525, 525.0, 230, 2.2826, 'Sensor'
+  14, '2026-12-19 08:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  14, '2026-12-19 18:00:00', 0.675, 675.0, 230, 2.9348, 'Sensor'
+  14, '2026-12-20 08:00:00', 0.825, 825.0, 230, 3.587, 'Sensor'
+  14, '2026-12-20 18:00:00', 0.825, 825.0, 230, 3.587, 'Sensor'
+  14, '2026-12-21 08:00:00', 0.975, 975.0, 230, 4.2391, 'Sensor'
+  14, '2026-12-21 18:00:00', 0.975, 975.0, 230, 4.2391, 'Sensor'
+  17, '2026-12-18 08:00:00', 1.3, 1300.0, 230, 5.6522, 'Device'
+  17, '2026-12-18 18:00:00', 1.3, 1300.0, 230, 5.6522, 'Device'
+  17, '2026-12-19 08:00:00', 1.5, 1500.0, 230, 6.5217, 'Device'
+  17, '2026-12-19 18:00:00', 1.5, 1500.0, 230, 6.5217, 'Device'
+  17, '2026-12-20 08:00:00', 0.7, 700.0, 230, 3.0435, 'Device'
+  17, '2026-12-20 18:00:00', 0.7, 700.0, 230, 3.0435, 'Device'
+  17, '2026-12-21 08:00:00', 0.9, 900.0, 230, 3.913, 'Device'
+  17, '2026-12-21 18:00:00', 0.9, 900.0, 230, 3.913, 'Device'
+  18, '2026-12-18 08:00:00', 0.0825, 82.5, 230, 0.3587, 'Sensor'
+  18, '2026-12-18 18:00:00', 0.0825, 82.5, 230, 0.3587, 'Sensor'
+  18, '2026-12-19 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  18, '2026-12-19 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  18, '2026-12-20 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  18, '2026-12-20 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  18, '2026-12-21 08:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+  18, '2026-12-21 18:00:00', 0.0, 0, 230, 0.0, 'Sensor'
+}
+
+ENERGY_USAGE_SESSION = {session_id:number, start_time:string, end_time:string, energy_consumed:number, estimated_cost:number, device_id:number
+  1, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0117, 1
+  2, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.125, 1.6875, 2
+  3, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.063, 0.0945, 3
+  4, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0054, 0.0081, 4
+  5, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0605, 0.0907, 5
+  7, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0075, 0.0112, 7
+  8, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.525, 0.9188, 8
+  9, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.081, 0.1418, 9
+  10, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0066, 0.0115, 10
+  11, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0136, 11
+  12, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 2.7, 4.725, 12
+  13, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0042, 0.0073, 13
+  14, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.675, 1.1813, 14
+  17, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.5, 2.625, 17
+}
+
+ENERGY_METER = {meter_id:number, meter_number:string, meter_type:string, installation_date:date, status:string, home_id:number
+  1, 'METER-001', 'Smart', 2026-10-01, 'Active', 1
+  2, 'METER-002', 'Smart', 2026-10-01, 'Active', 2
+  3, 'METER-003', 'Smart', 2026-10-01, 'Active', 3
+  4, 'METER-004', 'Traditional', 2026-10-01, 'Inactive', 4
+}
+
+METER_READING = {meter_id:number, reading_timestamp:string, total_energy_kwh:number, peak_demand_kw:number
+  1, '2026-12-18 23:00:00', 409, 2.3
+  1, '2026-12-19 23:00:00', 419, 2.3
+  1, '2026-12-20 23:00:00', 430, 2.3
+  1, '2026-12-21 23:00:00', 439, 2.3
+  2, '2026-12-18 23:00:00', 510, 2.8
+  2, '2026-12-19 23:00:00', 521, 2.8
+  2, '2026-12-20 23:00:00', 533, 2.8
+  2, '2026-12-21 23:00:00', 543, 2.8
+  3, '2026-12-18 23:00:00', 611, 3.3
+  3, '2026-12-19 23:00:00', 623, 3.3
+  3, '2026-12-20 23:00:00', 636, 3.3
+  3, '2026-12-21 23:00:00', 647, 3.3
+}
+
+AUTOMATION_RULE = {rule_id:number, automation_name:string, description:string, condition:string, status:string, created_at:string, home_id:number, created_by:number
+  1, 'Evening lights', 'Turn on lights at sunset', 'Time = 18:00', 'Active', '2026-11-01', 1, 1
+  2, 'Reduce peak demand', 'Switch off TV at high consumption', 'Home power > 2000 W', 'Active', '2026-11-01', 1, 1
+  3, 'Cool sea home', 'Set AC on in evening', 'Time = 18:00', 'Active', '2026-11-01', 2, 2
+  4, 'Villa night saver', 'Switch plug off late', 'Time = 23:00', 'Disabled', '2026-11-01', 3, 4
+}
+
+AUTOMATION_TRIGGER = {rule_id:number, trigger_id:number, trigger_type:string, threshold_value:number, operator:string, trigger_time:string
+  1, 1, 'Time', null, '=', '18:00'
+  2, 1, 'Energy', 2000, '>', null
+  3, 1, 'Time', null, '=', '18:00'
+  4, 1, 'Time', null, '=', '23:00'
+}
+
+AUTOMATION_ACTION = {rule_id:number, action_num:number, action_type:string, action_value:string, execution_order:number, device_id:number
+  1, 1, 'ON', 'ON', 1, 1
+  1, 2, 'ON', 'ON', 2, 4
+  2, 1, 'OFF', 'OFF', 1, 5
+  3, 1, 'SET', '25', 1, 8
+  4, 1, 'OFF', 'OFF', 1, 17
+}
+
+ACTION_TRIGGER = {rule_id:number, trigger_id:number, action_num:number
+  1, 1, 1
+  1, 1, 2
+  2, 1, 1
+  3, 1, 1
+  4, 1, 1
+}
+
+SCENE = {scene_id:number, scene_name:string, description:string, status:string, created_at:string, home_id:number, created_by:number
+  1, 'Home', 'Common evening devices', 'Active', '2026-11-01', 1, 1
+  2, 'Sleep', 'Bedroom night mode', 'Active', '2026-11-01', 1, 3
+  3, 'Away', 'Switch off sea home devices', 'Active', '2026-11-01', 2, 2
+  4, 'Study', 'Light and plug', 'Disabled', '2026-11-01', 3, 4
+}
+
+SCENE_ACTION = {scene_id:number, scene_action_id:number, action_type:string, action_value:string, execution_order:number, device_id:number
+  1, 1, 'ON', 'ON', 1, 1
+  1, 2, 'ON', 'ON', 2, 5
+  2, 1, 'OFF', 'OFF', 1, 4
+  3, 1, 'OFF', 'OFF', 1, 8
+  3, 2, 'OFF', 'OFF', 2, 10
+  4, 1, 'ON', 'ON', 1, 13
+  4, 2, 'ON', 'ON', 2, 17
+}
+
+SCHEDULE = {schedule_id:number, schedule_name:string, start_time:string, end_time:string, recurrence_type:string, status:string, home_id:number, created_by:number
+  1, 'Daily evening', '18:00', '18:05', 'Daily', 'Active', 1, 1
+  2, 'Weekend sleep', '22:00', '22:05', 'Weekly', 'Active', 1, 3
+  3, 'Weekday away', '08:00', '08:05', 'Weekly', 'Active', 2, 2
+  4, 'Study evenings', '19:00', '19:05', 'Weekly', 'Disabled', 3, 4
+}
+
+SCHEDULE_SCENE = {schedule_id:number, scene_id:number
+  1, 1
+  2, 2
+  3, 3
+  4, 4
+}
+
+SCHEDULE_DAY = {schedule_id:number, day_of_week:string
+  1, 'Monday'
+  1, 'Tuesday'
+  1, 'Wednesday'
+  1, 'Thursday'
+  1, 'Friday'
+  1, 'Saturday'
+  1, 'Sunday'
+  2, 'Friday'
+  2, 'Saturday'
+  3, 'Sunday'
+  3, 'Monday'
+  3, 'Tuesday'
+  3, 'Wednesday'
+  3, 'Thursday'
+  4, 'Monday'
+  4, 'Wednesday'
+}
+
+ALERT_THRESHOLD = {threshold_id:number, threshold_type:string, threshold_value:number, unit:string, status:string, home_id:number
+  1, 'Instant', 600, 'W', 'Active', 1
+  2, 'Daily', 9, 'kWh', 'Active', 1
+  3, 'Instant', 700, 'W', 'Active', 2
+  4, 'Instant', 50, 'W', 'Active', 3
+  5, 'Monthly', 500, 'kWh', 'Disabled', 3
+}
+
+DEVICE_THRESHOLD = {device_id:number, threshold_id:number
+  2, 1
+  8, 3
+  12, 3
+  18, 4
+  14, 5
+}
+
+ALERT = {alert_id:number, alert_type:string, message:string, generated_at:string, severity:string, status:string, threshold_id:number, device_id:number
+  1, 'High Consumption', 'AC above instant threshold', '2026-12-19 18:00:00', 'High', 'Read', 1, 2
+  2, 'High Consumption', 'Daily home consumption above threshold', '2026-12-20 23:00:00', 'Medium', 'New', 2, null
+  3, 'High Consumption', 'Charger above threshold', '2026-12-20 18:00:00', 'High', 'New', 3, 12
+  4, 'Device Failure', 'TV device reporting failure', '2026-12-19 10:00:00', 'Critical', 'New', 4, 18
+  5, 'High Consumption', 'AC above instant threshold', '2026-12-18 18:00:00', 'Medium', 'Resolved', 1, 2
+}
+
+NOTIFICATION = {notification_id:number, notification_type:string, sent_at:string, read_at:string, status:string, alert_id:number, user_id:number
+  1, 'App', '2026-12-19 18:01:00', '2026-12-19 18:05:00', 'Read', 1, 1
+  2, 'Email', '2026-12-20 23:01:00', null, 'Sent', 2, 1
+  3, 'App', '2026-12-20 18:01:00', null, 'Sent', 3, 2
+  4, 'SMS', '2026-12-19 10:01:00', null, 'Failed', 4, 4
+  5, 'App', '2026-12-19 10:02:00', null, 'Sent', 4, 4
+  6, 'App', '2026-12-18 18:01:00', '2026-12-18 18:10:00', 'Read', 5, 3
+}
+
+SYSTEM_EVENT = {event_id:number, event_type:string, event_time:string, description:string, severity:string, status:string, home_id:number, device_id:number
+  1, 'Login', '2026-12-20 09:00:00', 'Successful owner login', 'Low', 'Resolved', 1, null
+  2, 'Device Failure', '2026-12-19 10:00:00', 'TV stopped responding', 'High', 'Open', 3, 18
+  3, 'Security', '2026-12-21 09:00:00', 'Rejected expired session', 'Medium', 'Resolved', 3, null
+  4, 'Device Failure', '2026-12-20 08:00:00', 'Bedroom light disconnected', 'Medium', 'Open', 1, 4
+}
+
+UTILITY_PROVIDER = {provider_id:number, provider_name:string, phone:string, website:string, address:string
+  1, 'Demo Cairo Power', '0000000001', 'https://example.test/cairo', 'Cairo demo office'
+  2, 'Demo Delta Energy', '0000000002', 'https://example.test/delta', 'Delta demo office'
+}
+
+UTILITY_ACCOUNT = {utility_account_id:number, account_number:string, contract_start:date, contract_end:date, status:string, provider_id:number, home_id:number
+  1, 'ACC-1001', 2026-10-01, null, 'Active', 1, 1
+  2, 'ACC-1002', 2026-10-01, null, 'Active', 2, 2
+  3, 'ACC-1003', 2026-11-01, null, 'Active', 2, 3
+  4, 'ACC-1004', 2026-11-01, 2026-12-10, 'Inactive', 1, 4
+}
+
+BILL_PLAN = {bill_plan_id:number, bill_plan_name:string, description:string, effective_from:date, effective_until:date, billing_cycle:string, provider_id:number
+  1, 'Cairo Basic', 'Demo flat tariff', 2026-10-01, null, 'Monthly', 1
+  2, 'Delta Basic', 'Demo flat tariff', 2026-10-01, null, 'Monthly', 2
+  3, 'Delta Time of Use', 'Demo peak and off peak tariff', 2026-10-01, null, 'Monthly', 2
+}
+
+BILL_RATE = {rate_id:number, rate_type:string, price_per_kwh:number, minimum_usage:number, maximum_usage:number, start_time:string, end_time:string, bill_plan_id:number
+  1, 'Fixed', 1.5, 0, null, null, null, 1
+  2, 'Fixed', 1.75, 0, null, null, null, 2
+  3, 'Peak', 2.5, 0, null, '17:00', '23:00', 3
+  4, 'Off-Peak', 1.25, 0, null, '23:00', '17:00', 3
+}
+
+BILLING_PERIOD = {utility_account_id:number, period_id:number, start_date:date, end_date:date, total_consumption:number
+  1, 1, 2026-10-01, 2026-10-31, 120
+  1, 2, 2026-11-01, 2026-11-30, 180
+  2, 1, 2026-10-01, 2026-10-31, 160
+  2, 2, 2026-11-01, 2026-11-30, 200
+  3, 1, 2026-11-01, 2026-11-30, 100
+  3, 2, 2026-12-01, 2026-12-31, null
+  4, 1, 2026-11-01, 2026-11-30, 50
+}
+
+ENERGY_BILL = {utility_account_id:number, period_id:number, energy_cost:number, tax_amount:number, fixed_charge:number, due_date:date, status:string, bill_plan_id:number
+  1, 1, 180, 18, 10, 2026-11-15, 'Paid', 1
+  1, 2, 270, 27, 10, 2026-12-15, 'Unpaid', 1
+  2, 1, 280, 28, 12, 2026-11-15, 'Paid', 2
+  2, 2, 350, 35, 12, 2026-12-15, 'Unpaid', 2
+  3, 1, 175, 17.5, 12, 2026-12-15, 'Paid', 2
+  4, 1, 75, 7.5, 10, 2026-12-15, 'Unpaid', 1
+}
+
+PAYMENT = {utility_account_id:number, period_id:number, payment_id:number, payment_date:date, amount:number, payment_method:string, transaction_reference:string, status:string
+  1, 1, 1, 2026-11-10, 208, 'Card', 'TX-001', 'Successful'
+  1, 2, 1, 2026-12-10, 100, 'Cash', 'TX-002', 'Successful'
+  1, 2, 2, 2026-12-11, 50, 'Card', 'TX-003', 'Failed'
+  2, 1, 1, 2026-11-10, 200, 'Bank', 'TX-004', 'Successful'
+  2, 1, 2, 2026-11-12, 120, 'Card', 'TX-005', 'Successful'
+  3, 1, 1, 2026-12-12, 204.5, 'Card', 'TX-006', 'Successful'
+}
+
+ENERGY_SOURCE = {source_id:number, source_type:string, capacity_kwp:number, azimuth_angle:number, tilt_angle:number, installation_date:date, status:string, home_id:number
+  1, 'Solar', 5, 180, 25, 2026-11-01, 'Active', 3
+  2, 'Solar', 3, 180, 25, 2026-11-01, 'Active', 2
+  3, 'Solar', 2, 160, 20, 2026-11-01, 'Inactive', 3
+}
+
+INVERTER = {inverter_id:number, rated_ac_output_kw:number, efficiency_rating:number, grid_tied_status:string, current_mode:string, device_id:number
+  1, 5, 96, 'Hybrid', 'Self-Consumption', 15
+  2, 5, 95, 'Hybrid', 'Charging Battery', 19
+}
+
+STORAGE_UNIT = {storage_id:number, usable_capacity_kwh:number, max_charge_rate_kw:number, max_discharge_rate_kw:number, current_soc_percentage:number, health_status:string, device_id:number, inverter_id:number
+  1, 5, 2.5, 2.5, 72, 'Good', 16, 1
+  2, 5, 2.5, 2.5, 55, 'Good', 20, 2
+}
+
+DER_TELEMETRY = {inverter_id:number, timestamp:string, energy_generated_kwh:number, energy_stored_kwh:number, energy_discharged_kwh:number, grid_feed_in_kwh:number, source_id:number, storage_id:number
+  1, '2026-12-19 12:00:00', 2.4, 0.8, 0, 0.4, 1, 1
+  1, '2026-12-19 18:00:00', 0.1, 0, 0.5, 0, 1, 1
+  1, '2026-12-20 12:00:00', 2.6, 1, 0, 0.5, 1, 1
+  1, '2026-12-20 18:00:00', 0, 0, 0.7, 0, null, 1
+  2, '2026-12-19 12:00:00', 1.6, 0.8, 0, 0.2, 2, 2
+  2, '2026-12-20 12:00:00', 1.8, 1.1, 0, 0.1, 2, 2
+}
+
+SOURCE_STORAGE = {source_id:number, storage_id:number
+  1, 1
+  2, 2
+  3, 1
+}
+
+INVERTER_SOURCE = {source_id:number, inverter_id:number
+  1, 1
+  2, 2
+  3, 1
+}

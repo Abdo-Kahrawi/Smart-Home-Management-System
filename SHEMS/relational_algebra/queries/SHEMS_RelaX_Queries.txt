@@ -1,0 +1,419 @@
+-- SHEMS: 30 core queries + 6 optional queries + 5 optimization pairs.
+-- Copy ONE expression at a time with its assignments.
+
+-- Q01 | Retrieve all active users | Expected rows: 7
+π user_id, first_name, last_name, email
+(σ status = 'Active' (USER))
+
+-- Q02 | Retrieve active users and their roles in each home | Expected rows: 9
+π USER.user_id, first_name, last_name, home_name, role_name
+(
+  σ USER.status = 'Active' ∧ USER_ROLE.status = 'Active'
+  (
+    ((USER ⨝ USER.user_id = USER_ROLE.user_id USER_ROLE)
+    ⨝ USER_ROLE.home_id = HOME.home_id HOME)
+    ⨝ USER_ROLE.role_id = ROLE.role_id ROLE
+  )
+)
+
+-- Q03 | Retrieve permissions assigned to each role | Expected rows: 15
+π role_name, permission_code, resource_type, risk_level
+(
+  (ROLE ⨝ ROLE.role_id = ROLE_PERMISSION.role_id ROLE_PERMISSION)
+  ⨝ ROLE_PERMISSION.permission_id = PERMISSION.permission_id PERMISSION
+)
+
+-- Q04 | Find roles that have both device viewing and control permissions | Expected rows: 2
+Eligible = (π role_id, permission_id (ROLE_PERMISSION))
+÷
+(π permission_id
+  (σ permission_code = 'device:view'
+   ∨ permission_code = 'device:control' (PERMISSION)))
+
+π ROLE.role_id, role_name
+(ROLE ⨝ ROLE.role_id = Eligible.role_id Eligible)
+
+-- Q05 | Retrieve active access grants and their users | Expected rows: 4
+π ACCESS_GRANT.access_grant_id, USER.user_id,
+first_name, last_name, HOME.home_name,
+ACCESS_GRANT.room_id, ACCESS_GRANT.zone_id, valid_until
+(
+  ((σ ACCESS_GRANT.status = 'Active'
+    (ACCESS_GRANT))
+    ⨝ ACCESS_GRANT.user_id = USER.user_id USER)
+    ⨝ ACCESS_GRANT.home_id = HOME.home_id HOME
+)
+
+-- Q06 | Retrieve homes and their cities | Expected rows: 4
+π HOME.home_id, home_name, city, HOME.country, HOME.postal_code
+(σ HOME.country = POSTAL_AREA.country ∧ HOME.postal_code = POSTAL_AREA.postal_code
+  (HOME ⨯ POSTAL_AREA))
+
+-- Q07 | Retrieve the rooms and floor assigned to each zone | Expected rows: 11
+π ZONE.zone_id, zone_name, ROOM.room_id, room_name, floor_name, floor_number
+(
+  ((ZONE ⨝ ZONE.zone_id = ZONE_ROOM.zone_id ZONE_ROOM)
+  ⨝ ZONE_ROOM.room_id = ROOM.room_id ROOM)
+  ⨝ ROOM.floor_id = FLOOR.floor_id FLOOR
+)
+
+-- Q08 | Find rooms with no registered devices | Expected rows: 2
+(π ROOM.room_id, room_name, room_type (ROOM))
+-
+(π ROOM.room_id, room_name, room_type
+  (ROOM ⨝ ROOM.room_id = DEVICE.room_id DEVICE))
+
+-- Q09 | Find online controllable devices with their types and rated power | Expected rows: 12
+π DEVICE.device_id, device_name, type_name, power_rating
+(
+  σ DEVICE.status = 'Online' ∧ controllable = true
+  (
+    (DEVICE ⨝ DEVICE.manufacturer = DEVICE_MODEL.manufacturer
+     ∧ DEVICE.model = DEVICE_MODEL.model DEVICE_MODEL)
+    ⨝ DEVICE_MODEL.device_type_id = DEVICE_TYPE.device_type_id DEVICE_TYPE
+  )
+)
+
+-- Q10 | List all devices with their rooms, including devices without rooms | Expected rows: 20
+π DEVICE.device_id, device_name, DEVICE.home_id, ROOM.room_name, DEVICE.status
+(DEVICE ⟕ DEVICE.room_id = ROOM.room_id ROOM)
+
+-- Q11 | Find devices needing attention: faulty or scheduled for maintenance | Expected rows: 2
+(π DEVICE.device_id, device_name, DEVICE.status
+  (σ DEVICE.status = 'Faulty' (DEVICE)))
+∪
+(π DEVICE.device_id, device_name, DEVICE.status
+  (DEVICE ⨝ DEVICE.device_id = DEVICE_MAINTENANCE.device_id
+    (σ DEVICE_MAINTENANCE.status = 'Scheduled'
+      (DEVICE_MAINTENANCE))))
+
+-- Q12 | Find devices with compatible latest firmware different from the installed version | Expected rows: 11
+π DEVICE.device_id, device_name, firmware_version, version_number, FIRMWARE.firmware_id
+(
+ σ FIRMWARE.is_latest = true ∧ firmware_version ≠ version_number
+ (
+  ((DEVICE ⨝ DEVICE.manufacturer = DEVICE_MODEL.manufacturer
+     ∧ DEVICE.model = DEVICE_MODEL.model DEVICE_MODEL)
+  ⨝ DEVICE_MODEL.device_type_id = FIRMWARE_COMPATIBILITY.device_type_id FIRMWARE_COMPATIBILITY)
+  ⨝ FIRMWARE_COMPATIBILITY.firmware_id = FIRMWARE.firmware_id FIRMWARE
+ )
+)
+
+-- Q13 | Rank devices by recorded energy consumption | Expected rows: 16
+τ total_kwh desc
+(γ DEVICE.device_id, device_name; sum(energy_consumed_kwh) -> total_kwh
+ (DEVICE ⨝ DEVICE.device_id = ENERGY_READING.device_id ENERGY_READING))
+
+-- Q14 | Calculate total recorded device energy consumption per home | Expected rows: 3
+γ DEVICE.home_id, home_name; sum(energy_consumed_kwh) -> total_kwh
+((HOME ⨝ HOME.home_id = DEVICE.home_id DEVICE)
+ ⨝ DEVICE.device_id = ENERGY_READING.device_id ENERGY_READING)
+
+-- Q15 | Calculate observed cumulative-meter consumption and peak demand per meter | Expected rows: 3
+MeterTotals = γ meter_id;
+ min(total_energy_kwh) -> first_kwh,
+ max(total_energy_kwh) -> last_kwh,
+ max(peak_demand_kw) -> peak_kw (METER_READING)
+
+π ENERGY_METER.meter_id, meter_number, ENERGY_METER.home_id,
+ last_kwh - first_kwh -> observed_kwh, peak_kw
+(ENERGY_METER ⨝ ENERGY_METER.meter_id = MeterTotals.meter_id MeterTotals)
+
+-- Q16 | Summarize usage-session energy and estimated costs by device | Expected rows: 14
+γ DEVICE.device_id, device_name;
+ count(session_id) -> session_count,
+ sum(energy_consumed) -> usage_kwh,
+ sum(estimated_cost) -> estimated_total_cost,
+ avg(energy_consumed) -> avg_session_kwh
+(DEVICE ⨝ DEVICE.device_id = ENERGY_USAGE_SESSION.device_id ENERGY_USAGE_SESSION)
+
+-- Q17 | Find devices ON and with an interval above 0.5 kWh on 20 December | Expected rows: 5
+PoweredOn = π device_id (σ power_state = 'ON'
+ ∧ state_time ≥ '2026-12-20 00:00:00'
+ ∧ state_time < '2026-12-21 00:00:00' (DEVICE_STATE))
+
+HighUsage = π device_id (σ energy_consumed_kwh > 0.5
+ ∧ reading_timestamp ≥ '2026-12-20 00:00:00'
+ ∧ reading_timestamp < '2026-12-21 00:00:00' (ENERGY_READING))
+
+Both = PoweredOn ∩ HighUsage
+
+π DEVICE.device_id, device_name
+(DEVICE ⨝ DEVICE.device_id = Both.device_id Both)
+
+-- Q18 | Retrieve active automation rules and their target device actions | Expected rows: 4
+π AUTOMATION_RULE.rule_id, automation_name, action_num, action_type, action_value, device_name
+(
+ ((σ AUTOMATION_RULE.status = 'Active' (AUTOMATION_RULE))
+ ⨝ AUTOMATION_RULE.rule_id = AUTOMATION_ACTION.rule_id AUTOMATION_ACTION)
+ ⨝ AUTOMATION_ACTION.device_id = DEVICE.device_id DEVICE
+)
+
+-- Q19 | Retrieve triggers and linked actions for active rules | Expected rows: 4
+π AUTOMATION_RULE.rule_id, automation_name,
+ AUTOMATION_TRIGGER.trigger_id, trigger_type, threshold_value,
+ AUTOMATION_ACTION.action_num, action_type, device_name
+(
+ σ AUTOMATION_RULE.status = 'Active'
+ (
+  (((ACTION_TRIGGER
+   ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_TRIGGER.rule_id
+     ∧ ACTION_TRIGGER.trigger_id = AUTOMATION_TRIGGER.trigger_id AUTOMATION_TRIGGER)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_ACTION.rule_id
+    ∧ ACTION_TRIGGER.action_num = AUTOMATION_ACTION.action_num AUTOMATION_ACTION)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_RULE.rule_id AUTOMATION_RULE)
+  ⨝ AUTOMATION_ACTION.device_id = DEVICE.device_id DEVICE
+ )
+)
+
+-- Q20 | Count automation rules per home by status | Expected rows: 3
+γ HOME.home_id, home_name, AUTOMATION_RULE.status; count(rule_id) -> rule_count
+(HOME ⨝ HOME.home_id = AUTOMATION_RULE.home_id AUTOMATION_RULE)
+
+-- Q21 | Retrieve active schedules with their scenes and configured weekdays | Expected rows: 14
+π SCHEDULE.schedule_id, schedule_name, scene_name, day_of_week, start_time, end_time
+(
+ (((σ SCHEDULE.status = 'Active' (SCHEDULE))
+ ⨝ SCHEDULE.schedule_id = SCHEDULE_SCENE.schedule_id SCHEDULE_SCENE)
+ ⨝ SCHEDULE_SCENE.scene_id = SCENE.scene_id SCENE)
+ ⨝ SCHEDULE.schedule_id = SCHEDULE_DAY.schedule_id SCHEDULE_DAY
+)
+
+-- Q22 | Retrieve scene actions and target devices in execution order | Expected rows: 7
+τ SCENE.scene_id, execution_order
+(
+ π SCENE.scene_id, scene_name, SCENE_ACTION.scene_action_id, device_name, action_type, action_value, execution_order
+ ((SCENE ⨝ SCENE.scene_id = SCENE_ACTION.scene_id SCENE_ACTION)
+  ⨝ SCENE_ACTION.device_id = DEVICE.device_id DEVICE)
+)
+
+-- Q23 | Retrieve unresolved high and critical alerts with their home | Expected rows: 3
+π ALERT.alert_id, home_name, alert_type, message, severity, ALERT.status, ALERT.device_id
+(
+ ((σ (severity = 'High' ∨ severity = 'Critical') ∧ status ≠ 'Resolved' (ALERT))
+  ⨝ ALERT.threshold_id = ALERT_THRESHOLD.threshold_id ALERT_THRESHOLD)
+ ⨝ ALERT_THRESHOLD.home_id = HOME.home_id HOME
+)
+
+-- Q24 | Retrieve sent notifications awaiting a read status | Expected rows: 3
+π NOTIFICATION.notification_id, USER.user_id, first_name, last_name,
+ alert_type, severity, notification_type, sent_at
+(
+ ((σ NOTIFICATION.status = 'Sent' (NOTIFICATION))
+  ⨝ NOTIFICATION.user_id = USER.user_id USER)
+ ⨝ NOTIFICATION.alert_id = ALERT.alert_id ALERT
+)
+
+-- Q25 | Retrieve bill details, provider, plan and calculated invoice total | Expected rows: 6
+π ENERGY_BILL.utility_account_id, ENERGY_BILL.period_id, home_name,
+ provider_name, bill_plan_name, total_consumption, due_date,
+ ENERGY_BILL.status, energy_cost + tax_amount + fixed_charge -> bill_total
+(
+ ((((ENERGY_BILL ⨝ ENERGY_BILL.utility_account_id = BILLING_PERIOD.utility_account_id
+     ∧ ENERGY_BILL.period_id = BILLING_PERIOD.period_id BILLING_PERIOD)
+ ⨝ ENERGY_BILL.utility_account_id = UTILITY_ACCOUNT.utility_account_id UTILITY_ACCOUNT)
+ ⨝ UTILITY_ACCOUNT.home_id = HOME.home_id HOME)
+ ⨝ UTILITY_ACCOUNT.provider_id = UTILITY_PROVIDER.provider_id UTILITY_PROVIDER)
+ ⨝ ENERGY_BILL.bill_plan_id = BILL_PLAN.bill_plan_id BILL_PLAN
+)
+
+-- Q26 | Calculate successful payments and outstanding balance for every bill | Expected rows: 6
+PaidTotals = γ utility_account_id, period_id; sum(amount) -> paid_amount
+(σ status = 'Successful' (PAYMENT))
+
+π ENERGY_BILL.utility_account_id, ENERGY_BILL.period_id,
+ energy_cost + tax_amount + fixed_charge -> bill_total,
+ coalesce(paid_amount, 0) -> amount_paid,
+ energy_cost + tax_amount + fixed_charge - coalesce(paid_amount, 0) -> outstanding_balance
+(
+ ENERGY_BILL ⟕ ENERGY_BILL.utility_account_id = PaidTotals.utility_account_id
+  ∧ ENERGY_BILL.period_id = PaidTotals.period_id PaidTotals
+)
+
+-- Q27 | List providers and their tariff plans and rates | Expected rows: 4
+π provider_name, bill_plan_name, rate_type, price_per_kwh,
+ minimum_usage, maximum_usage, start_time, end_time
+(
+ (UTILITY_PROVIDER ⨝ UTILITY_PROVIDER.provider_id = BILL_PLAN.provider_id BILL_PLAN)
+ ⨝ BILL_PLAN.bill_plan_id = BILL_RATE.bill_plan_id BILL_RATE
+)
+
+-- Q28 | Find billing periods that have no issued energy bill | Expected rows: 1
+(
+ π BILLING_PERIOD.utility_account_id,
+ BILLING_PERIOD.period_id, start_date, end_date
+ (BILLING_PERIOD)
+)
+-
+(
+ π BILLING_PERIOD.utility_account_id,
+ BILLING_PERIOD.period_id, start_date, end_date
+ (
+  BILLING_PERIOD
+  ⨝ BILLING_PERIOD.utility_account_id = ENERGY_BILL.utility_account_id
+  ∧ BILLING_PERIOD.period_id = ENERGY_BILL.period_id
+  ENERGY_BILL
+ )
+)
+
+-- Q29 | Show energy sources, linked inverters and storage units on the same inverter | Expected rows: 3
+π ENERGY_SOURCE.source_id, source_type, ENERGY_SOURCE.home_id,
+ INVERTER.inverter_id, rated_ac_output_kw, STORAGE_UNIT.storage_id, usable_capacity_kwh
+(
+ (((ENERGY_SOURCE ⨝ ENERGY_SOURCE.source_id = INVERTER_SOURCE.source_id INVERTER_SOURCE)
+ ⨝ INVERTER_SOURCE.inverter_id = INVERTER.inverter_id INVERTER)
+ ⨝ ENERGY_SOURCE.source_id = SOURCE_STORAGE.source_id SOURCE_STORAGE)
+ ⨝ SOURCE_STORAGE.storage_id = STORAGE_UNIT.storage_id
+   ∧ STORAGE_UNIT.inverter_id = INVERTER.inverter_id STORAGE_UNIT
+)
+
+-- Q30 | Calculate recorded generation, storage, discharge and grid feed per inverter | Expected rows: 2
+γ INVERTER.inverter_id, DEVICE.home_id, device_name;
+ sum(energy_generated_kwh) -> generated_kwh,
+ sum(energy_stored_kwh) -> stored_kwh,
+ sum(energy_discharged_kwh) -> discharged_kwh,
+ sum(grid_feed_in_kwh) -> exported_kwh
+(
+ (DER_TELEMETRY ⨝ DER_TELEMETRY.inverter_id = INVERTER.inverter_id INVERTER)
+ ⨝ INVERTER.device_id = DEVICE.device_id DEVICE
+)
+
+-- Q31 | Retrieve failed or pending device commands | Expected rows: 3
+π DEVICE.device_id, device_name, command_num, command_type, issued_at, DEVICE_COMMAND.status
+(DEVICE ⨝ DEVICE.device_id = DEVICE_COMMAND.device_id
+ (σ status = 'Pending' ∨ status = 'Failed' (DEVICE_COMMAND)))
+
+-- Q32 | Retrieve disconnected connection records | Expected rows: 5
+π DEVICE.device_id, device_name, connection_num, connection_type, network_name, disconnected_at
+(DEVICE ⨝ DEVICE.device_id = DEVICE_CONNECTION.device_id (σ status = 'Disconnected' (DEVICE_CONNECTION)))
+
+-- Q33 | Retrieve failed and pending firmware update attempts | Expected rows: 2
+π FIRMWARE_UPDATE.firmware_id, DEVICE.device_id, device_name, version_number, update_num, started_at, FIRMWARE_UPDATE.status
+(
+ ((σ FIRMWARE_UPDATE.status = 'Failed' ∨ FIRMWARE_UPDATE.status = 'Pending' (FIRMWARE_UPDATE))
+ ⨝ FIRMWARE_UPDATE.device_id = DEVICE.device_id DEVICE)
+ ⨝ FIRMWARE_UPDATE.firmware_id = FIRMWARE.firmware_id FIRMWARE
+)
+
+-- Q34 | Show failed audit actions or actions performed by automation | Expected rows: 2
+π log_id, timestamp, actor_type, action_type, AUDIT_LOG.status, home_name, USER.first_name, USER.last_name
+(
+ ((σ AUDIT_LOG.status = 'Failure' ∨ actor_type = 'Automation' (AUDIT_LOG))
+ ⨝ AUDIT_LOG.home_id = HOME.home_id HOME)
+ ⟕ AUDIT_LOG.actor_id = USER.user_id USER
+)
+
+-- Q35 | List open system events with optional devices | Expected rows: 2
+π event_id, event_type, event_time, severity, home_name, device_name
+(
+ ((σ SYSTEM_EVENT.status = 'Open' (SYSTEM_EVENT))
+ ⨝ SYSTEM_EVENT.home_id = HOME.home_id HOME)
+ ⟕ SYSTEM_EVENT.device_id = DEVICE.device_id DEVICE
+)
+
+-- Q36 | List device-specific active monitoring thresholds | Expected rows: 4
+π DEVICE.device_id, device_name, ALERT_THRESHOLD.threshold_id, threshold_type, threshold_value, unit
+(
+ (DEVICE ⨝ DEVICE.device_id = DEVICE_THRESHOLD.device_id DEVICE_THRESHOLD)
+ ⨝ DEVICE_THRESHOLD.threshold_id = ALERT_THRESHOLD.threshold_id (σ status = 'Active' (ALERT_THRESHOLD))
+)
+
+-- OPT01 Q02 BEFORE | Selection pushdown
+π USER.user_id, first_name, last_name, home_name, role_name
+(
+  σ USER.status = 'Active' ∧ USER_ROLE.status = 'Active'
+  (
+    ((USER ⨝ USER.user_id = USER_ROLE.user_id USER_ROLE)
+    ⨝ USER_ROLE.home_id = HOME.home_id HOME)
+    ⨝ USER_ROLE.role_id = ROLE.role_id ROLE
+  )
+)
+
+-- OPT01 Q02 AFTER | Selection pushdown
+π USER.user_id, first_name, last_name, home_name, role_name
+(
+ (((σ status = 'Active' (USER))
+ ⨝ USER.user_id = USER_ROLE.user_id (σ status = 'Active' (USER_ROLE)))
+ ⨝ USER_ROLE.home_id = HOME.home_id HOME)
+ ⨝ USER_ROLE.role_id = ROLE.role_id ROLE
+)
+
+-- OPT02 Q06 BEFORE | Replace Cartesian product and selection with composite theta join
+π HOME.home_id, home_name, city, HOME.country, HOME.postal_code
+(σ HOME.country = POSTAL_AREA.country ∧ HOME.postal_code = POSTAL_AREA.postal_code
+  (HOME ⨯ POSTAL_AREA))
+
+-- OPT02 Q06 AFTER | Replace Cartesian product and selection with composite theta join
+π HOME.home_id, home_name, city, HOME.country, HOME.postal_code
+(HOME ⨝ HOME.country = POSTAL_AREA.country
+   ∧ HOME.postal_code = POSTAL_AREA.postal_code POSTAL_AREA)
+
+-- OPT03 Q09 BEFORE | Selection and projection pushdown
+π DEVICE.device_id, device_name, type_name, power_rating
+(
+  σ DEVICE.status = 'Online' ∧ controllable = true
+  (
+    (DEVICE ⨝ DEVICE.manufacturer = DEVICE_MODEL.manufacturer
+     ∧ DEVICE.model = DEVICE_MODEL.model DEVICE_MODEL)
+    ⨝ DEVICE_MODEL.device_type_id = DEVICE_TYPE.device_type_id DEVICE_TYPE
+  )
+)
+
+-- OPT03 Q09 AFTER | Selection and projection pushdown
+π DEVICE.device_id, device_name, type_name, power_rating
+(
+ (
+  (π device_id, device_name, manufacturer, model
+   (σ status = 'Online' (DEVICE)))
+  ⨝ DEVICE.manufacturer = DEVICE_MODEL.manufacturer
+  ∧ DEVICE.model = DEVICE_MODEL.model
+  (π manufacturer, model, device_type_id, power_rating (DEVICE_MODEL))
+ )
+ ⨝ DEVICE_MODEL.device_type_id = DEVICE_TYPE.device_type_id
+ (π device_type_id, type_name
+  (σ controllable = true (DEVICE_TYPE)))
+)
+
+-- OPT04 Q14 BEFORE | Pre-aggregation and early reduction
+γ DEVICE.home_id, home_name; sum(energy_consumed_kwh) -> total_kwh
+((HOME ⨝ HOME.home_id = DEVICE.home_id DEVICE)
+ ⨝ DEVICE.device_id = ENERGY_READING.device_id ENERGY_READING)
+
+-- OPT04 Q14 AFTER | Pre-aggregation and early reduction
+DeviceTotals = γ device_id; sum(energy_consumed_kwh) -> device_kwh (ENERGY_READING)
+
+γ DEVICE.home_id, home_name; sum(device_kwh) -> total_kwh
+((HOME ⨝ HOME.home_id = DEVICE.home_id DEVICE)
+ ⨝ DEVICE.device_id = DeviceTotals.device_id DeviceTotals)
+
+-- OPT05 Q19 BEFORE | Join reordering and early selection
+π AUTOMATION_RULE.rule_id, automation_name,
+ AUTOMATION_TRIGGER.trigger_id, trigger_type, threshold_value,
+ AUTOMATION_ACTION.action_num, action_type, device_name
+(
+ σ AUTOMATION_RULE.status = 'Active'
+ (
+  (((ACTION_TRIGGER
+   ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_TRIGGER.rule_id
+     ∧ ACTION_TRIGGER.trigger_id = AUTOMATION_TRIGGER.trigger_id AUTOMATION_TRIGGER)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_ACTION.rule_id
+    ∧ ACTION_TRIGGER.action_num = AUTOMATION_ACTION.action_num AUTOMATION_ACTION)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_RULE.rule_id AUTOMATION_RULE)
+  ⨝ AUTOMATION_ACTION.device_id = DEVICE.device_id DEVICE
+ )
+)
+
+-- OPT05 Q19 AFTER | Join reordering and early selection
+π AUTOMATION_RULE.rule_id, automation_name,
+ AUTOMATION_TRIGGER.trigger_id, trigger_type, threshold_value,
+ AUTOMATION_ACTION.action_num, action_type, device_name
+(
+ ((((σ AUTOMATION_RULE.status = 'Active' (AUTOMATION_RULE))
+  ⨝ AUTOMATION_RULE.rule_id = ACTION_TRIGGER.rule_id ACTION_TRIGGER)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_TRIGGER.rule_id
+    ∧ ACTION_TRIGGER.trigger_id = AUTOMATION_TRIGGER.trigger_id AUTOMATION_TRIGGER)
+  ⨝ ACTION_TRIGGER.rule_id = AUTOMATION_ACTION.rule_id
+    ∧ ACTION_TRIGGER.action_num = AUTOMATION_ACTION.action_num AUTOMATION_ACTION)
+  ⨝ AUTOMATION_ACTION.device_id = DEVICE.device_id DEVICE
+)
+

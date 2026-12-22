@@ -1,0 +1,6 @@
+{
+  "name": "SHEMS — Smart Home Energy Management System",
+  "description": "University software project frontend demonstrating smart home energy monitoring, device control, automations, tariffs, billing, solar and storage, maintenance, and role-based access using local sample data.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

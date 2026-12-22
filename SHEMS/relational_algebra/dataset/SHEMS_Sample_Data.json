@@ -1,0 +1,6694 @@
+{
+  "purpose": "Synthetic academic fixture; not production login credentials or real energy prices.",
+  "reference_date": "2026-12-22",
+  "reading_semantics": "ENERGY_READING energy_consumed_kwh is interval (one hour) energy; METER_READING total_energy_kwh is cumulative; DER telemetry is interval.",
+  "currency": "synthetic EGP for billing examples only",
+  "timestamp_format": "YYYY-MM-DD HH:MM:SS local demonstration time; evaluated as text in RelaX; calendar dates use date type.",
+  "password_hash_notice": "DEMO_ONLY placeholders deliberately cannot authenticate; replace with proper password hashes when building auth.",
+  "assumptions": [
+    "Home-scoped roles only; global admin deferred.",
+    "Open billing period may lack an issued bill; partial payment = Unpaid.",
+    "Empty rooms and optional room assignment are intentional.",
+    "Current device state and historical records are classroom examples, not exhaustive IoT streams."
+  ],
+  "validation": {
+    "relations": 54,
+    "columns": 324,
+    "total_rows": 532,
+    "foreign_key_constraints": 80,
+    "non_null_fk_references_checked": 710,
+    "pk_fk_unique_and_cross_home": "passed"
+  },
+  "schema": {
+    "USER": {
+      "columns": [
+        "user_id",
+        "first_name",
+        "last_name",
+        "email",
+        "birthdate",
+        "phone_number",
+        "gender",
+        "password_hash",
+        "mfa_method",
+        "status",
+        "created_at",
+        "last_login"
+      ],
+      "primary_key": [
+        "user_id"
+      ],
+      "unique": [
+        "email"
+      ],
+      "foreign_keys": [],
+      "relax_types": {
+        "user_id": "number",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "birthdate": "date",
+        "phone_number": "string",
+        "gender": "string",
+        "password_hash": "string",
+        "mfa_method": "string",
+        "status": "string",
+        "created_at": "string",
+        "last_login": "string"
+      }
+    },
+    "ROLE": {
+      "columns": [
+        "role_id",
+        "role_name",
+        "description",
+        "is_system_role"
+      ],
+      "primary_key": [
+        "role_id"
+      ],
+      "unique": [
+        "role_name"
+      ],
+      "foreign_keys": [],
+      "relax_types": {
+        "role_id": "number",
+        "role_name": "string",
+        "description": "string",
+        "is_system_role": "boolean"
+      }
+    },
+    "PERMISSION": {
+      "columns": [
+        "permission_id",
+        "permission_code",
+        "resource_type",
+        "risk_level",
+        "description"
+      ],
+      "primary_key": [
+        "permission_id"
+      ],
+      "unique": [
+        "permission_code"
+      ],
+      "foreign_keys": [],
+      "relax_types": {
+        "permission_id": "number",
+        "permission_code": "string",
+        "resource_type": "string",
+        "risk_level": "string",
+        "description": "string"
+      }
+    },
+    "USER_ROLE": {
+      "columns": [
+        "user_id",
+        "home_id",
+        "role_id",
+        "status",
+        "valid_from",
+        "valid_until"
+      ],
+      "primary_key": [
+        "user_id",
+        "home_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "user_id"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "role_id"
+          ],
+          "references": "ROLE",
+          "referenced_columns": [
+            "role_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "user_id": "number",
+        "home_id": "number",
+        "role_id": "number",
+        "status": "string",
+        "valid_from": "date",
+        "valid_until": "date"
+      }
+    },
+    "ROLE_PERMISSION": {
+      "columns": [
+        "role_id",
+        "permission_id"
+      ],
+      "primary_key": [
+        "role_id",
+        "permission_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "role_id"
+          ],
+          "references": "ROLE",
+          "referenced_columns": [
+            "role_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "permission_id"
+          ],
+          "references": "PERMISSION",
+          "referenced_columns": [
+            "permission_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "role_id": "number",
+        "permission_id": "number"
+      }
+    },
+    "ACCESS_GRANT": {
+      "columns": [
+        "access_grant_id",
+        "valid_from",
+        "valid_until",
+        "status",
+        "user_id",
+        "home_id",
+        "room_id",
+        "zone_id"
+      ],
+      "primary_key": [
+        "access_grant_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "user_id"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "room_id"
+          ],
+          "references": "ROOM",
+          "referenced_columns": [
+            "room_id"
+          ],
+          "nullable": true
+        },
+        {
+          "columns": [
+            "zone_id"
+          ],
+          "references": "ZONE",
+          "referenced_columns": [
+            "zone_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "access_grant_id": "number",
+        "valid_from": "date",
+        "valid_until": "date",
+        "status": "string",
+        "user_id": "number",
+        "home_id": "number",
+        "room_id": "number",
+        "zone_id": "number"
+      }
+    },
+    "AUDIT_LOG": {
+      "columns": [
+        "log_id",
+        "timestamp",
+        "actor_type",
+        "action_type",
+        "old_value",
+        "new_value",
+        "status",
+        "home_id",
+        "device_id",
+        "actor_id"
+      ],
+      "primary_key": [
+        "log_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": true
+        },
+        {
+          "columns": [
+            "actor_id"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "log_id": "number",
+        "timestamp": "string",
+        "actor_type": "string",
+        "action_type": "string",
+        "old_value": "string",
+        "new_value": "string",
+        "status": "string",
+        "home_id": "number",
+        "device_id": "number",
+        "actor_id": "number"
+      }
+    },
+    "HOME": {
+      "columns": [
+        "home_id",
+        "home_name",
+        "address",
+        "country",
+        "postal_code",
+        "home_type",
+        "created_at",
+        "status"
+      ],
+      "primary_key": [
+        "home_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "country",
+            "postal_code"
+          ],
+          "references": "POSTAL_AREA",
+          "referenced_columns": [
+            "country",
+            "postal_code"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "home_id": "number",
+        "home_name": "string",
+        "address": "string",
+        "country": "string",
+        "postal_code": "string",
+        "home_type": "string",
+        "created_at": "string",
+        "status": "string"
+      }
+    },
+    "POSTAL_AREA": {
+      "columns": [
+        "country",
+        "postal_code",
+        "city"
+      ],
+      "primary_key": [
+        "country",
+        "postal_code"
+      ],
+      "unique": [],
+      "foreign_keys": [],
+      "relax_types": {
+        "country": "string",
+        "postal_code": "string",
+        "city": "string"
+      }
+    },
+    "FLOOR": {
+      "columns": [
+        "floor_id",
+        "floor_name",
+        "floor_number",
+        "description",
+        "home_id"
+      ],
+      "primary_key": [
+        "floor_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "floor_id": "number",
+        "floor_name": "string",
+        "floor_number": "number",
+        "description": "string",
+        "home_id": "number"
+      }
+    },
+    "ROOM": {
+      "columns": [
+        "room_id",
+        "room_name",
+        "room_type",
+        "description",
+        "status",
+        "floor_id"
+      ],
+      "primary_key": [
+        "room_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "floor_id"
+          ],
+          "references": "FLOOR",
+          "referenced_columns": [
+            "floor_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "room_id": "number",
+        "room_name": "string",
+        "room_type": "string",
+        "description": "string",
+        "status": "string",
+        "floor_id": "number"
+      }
+    },
+    "ZONE": {
+      "columns": [
+        "zone_id",
+        "zone_name",
+        "description",
+        "home_id"
+      ],
+      "primary_key": [
+        "zone_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "zone_id": "number",
+        "zone_name": "string",
+        "description": "string",
+        "home_id": "number"
+      }
+    },
+    "ZONE_ROOM": {
+      "columns": [
+        "zone_id",
+        "room_id"
+      ],
+      "primary_key": [
+        "zone_id",
+        "room_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "zone_id"
+          ],
+          "references": "ZONE",
+          "referenced_columns": [
+            "zone_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "room_id"
+          ],
+          "references": "ROOM",
+          "referenced_columns": [
+            "room_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "zone_id": "number",
+        "room_id": "number"
+      }
+    },
+    "DEVICE_TYPE": {
+      "columns": [
+        "device_type_id",
+        "type_name",
+        "description",
+        "energy_monitoring_supported",
+        "controllable"
+      ],
+      "primary_key": [
+        "device_type_id"
+      ],
+      "unique": [
+        "type_name"
+      ],
+      "foreign_keys": [],
+      "relax_types": {
+        "device_type_id": "number",
+        "type_name": "string",
+        "description": "string",
+        "energy_monitoring_supported": "boolean",
+        "controllable": "boolean"
+      }
+    },
+    "DEVICE_MODEL": {
+      "columns": [
+        "manufacturer",
+        "model",
+        "device_type_id",
+        "power_rating"
+      ],
+      "primary_key": [
+        "manufacturer",
+        "model"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_type_id"
+          ],
+          "references": "DEVICE_TYPE",
+          "referenced_columns": [
+            "device_type_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "manufacturer": "string",
+        "model": "string",
+        "device_type_id": "number",
+        "power_rating": "number"
+      }
+    },
+    "DEVICE": {
+      "columns": [
+        "device_id",
+        "device_name",
+        "serial_number",
+        "manufacturer",
+        "model",
+        "installation_date",
+        "status",
+        "firmware_version",
+        "room_id",
+        "home_id"
+      ],
+      "primary_key": [
+        "device_id"
+      ],
+      "unique": [
+        "serial_number"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "manufacturer",
+            "model"
+          ],
+          "references": "DEVICE_MODEL",
+          "referenced_columns": [
+            "manufacturer",
+            "model"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "room_id"
+          ],
+          "references": "ROOM",
+          "referenced_columns": [
+            "room_id"
+          ],
+          "nullable": true
+        },
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "device_name": "string",
+        "serial_number": "string",
+        "manufacturer": "string",
+        "model": "string",
+        "installation_date": "date",
+        "status": "string",
+        "firmware_version": "string",
+        "room_id": "number",
+        "home_id": "number"
+      }
+    },
+    "DEVICE_STATE": {
+      "columns": [
+        "device_id",
+        "state_id",
+        "state_time",
+        "power_state",
+        "current_value",
+        "temperature",
+        "brightness",
+        "mode"
+      ],
+      "primary_key": [
+        "device_id",
+        "state_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "state_id": "number",
+        "state_time": "string",
+        "power_state": "string",
+        "current_value": "number",
+        "temperature": "number",
+        "brightness": "number",
+        "mode": "string"
+      }
+    },
+    "DEVICE_CONNECTION": {
+      "columns": [
+        "device_id",
+        "connection_num",
+        "connection_type",
+        "network_name",
+        "ip_address",
+        "connected_at",
+        "disconnected_at",
+        "status"
+      ],
+      "primary_key": [
+        "device_id",
+        "connection_num"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "connection_num": "number",
+        "connection_type": "string",
+        "network_name": "string",
+        "ip_address": "string",
+        "connected_at": "string",
+        "disconnected_at": "string",
+        "status": "string"
+      }
+    },
+    "DEVICE_COMMAND": {
+      "columns": [
+        "device_id",
+        "command_num",
+        "command_type",
+        "command_value",
+        "issued_at",
+        "executed_at",
+        "status",
+        "issued_by"
+      ],
+      "primary_key": [
+        "device_id",
+        "command_num"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "issued_by"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "command_num": "number",
+        "command_type": "string",
+        "command_value": "string",
+        "issued_at": "string",
+        "executed_at": "string",
+        "status": "string",
+        "issued_by": "number"
+      }
+    },
+    "DEVICE_MAINTENANCE": {
+      "columns": [
+        "maintenance_id",
+        "maintenance_type",
+        "description",
+        "scheduled_date",
+        "completed_date",
+        "cost",
+        "status",
+        "device_id"
+      ],
+      "primary_key": [
+        "maintenance_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "maintenance_id": "number",
+        "maintenance_type": "string",
+        "description": "string",
+        "scheduled_date": "date",
+        "completed_date": "date",
+        "cost": "number",
+        "status": "string",
+        "device_id": "number"
+      }
+    },
+    "FIRMWARE": {
+      "columns": [
+        "firmware_id",
+        "version_number",
+        "release_date",
+        "download_location",
+        "is_latest"
+      ],
+      "primary_key": [
+        "firmware_id"
+      ],
+      "unique": [],
+      "foreign_keys": [],
+      "relax_types": {
+        "firmware_id": "number",
+        "version_number": "string",
+        "release_date": "date",
+        "download_location": "string",
+        "is_latest": "boolean"
+      }
+    },
+    "FIRMWARE_COMPATIBILITY": {
+      "columns": [
+        "firmware_id",
+        "device_type_id"
+      ],
+      "primary_key": [
+        "firmware_id",
+        "device_type_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "firmware_id"
+          ],
+          "references": "FIRMWARE",
+          "referenced_columns": [
+            "firmware_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_type_id"
+          ],
+          "references": "DEVICE_TYPE",
+          "referenced_columns": [
+            "device_type_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "firmware_id": "number",
+        "device_type_id": "number"
+      }
+    },
+    "FIRMWARE_UPDATE": {
+      "columns": [
+        "firmware_id",
+        "device_id",
+        "update_num",
+        "started_at",
+        "completed_at",
+        "status",
+        "initiated_by"
+      ],
+      "primary_key": [
+        "firmware_id",
+        "device_id",
+        "update_num"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "firmware_id"
+          ],
+          "references": "FIRMWARE",
+          "referenced_columns": [
+            "firmware_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "initiated_by"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "firmware_id": "number",
+        "device_id": "number",
+        "update_num": "number",
+        "started_at": "string",
+        "completed_at": "string",
+        "status": "string",
+        "initiated_by": "number"
+      }
+    },
+    "ENERGY_READING": {
+      "columns": [
+        "device_id",
+        "reading_timestamp",
+        "energy_consumed_kwh",
+        "power_watts",
+        "voltage",
+        "current_ampere",
+        "reading_source"
+      ],
+      "primary_key": [
+        "device_id",
+        "reading_timestamp"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "reading_timestamp": "string",
+        "energy_consumed_kwh": "number",
+        "power_watts": "number",
+        "voltage": "number",
+        "current_ampere": "number",
+        "reading_source": "string"
+      }
+    },
+    "ENERGY_USAGE_SESSION": {
+      "columns": [
+        "session_id",
+        "start_time",
+        "end_time",
+        "energy_consumed",
+        "estimated_cost",
+        "device_id"
+      ],
+      "primary_key": [
+        "session_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "session_id": "number",
+        "start_time": "string",
+        "end_time": "string",
+        "energy_consumed": "number",
+        "estimated_cost": "number",
+        "device_id": "number"
+      }
+    },
+    "ENERGY_METER": {
+      "columns": [
+        "meter_id",
+        "meter_number",
+        "meter_type",
+        "installation_date",
+        "status",
+        "home_id"
+      ],
+      "primary_key": [
+        "meter_id"
+      ],
+      "unique": [
+        "meter_number"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "meter_id": "number",
+        "meter_number": "string",
+        "meter_type": "string",
+        "installation_date": "date",
+        "status": "string",
+        "home_id": "number"
+      }
+    },
+    "METER_READING": {
+      "columns": [
+        "meter_id",
+        "reading_timestamp",
+        "total_energy_kwh",
+        "peak_demand_kw"
+      ],
+      "primary_key": [
+        "meter_id",
+        "reading_timestamp"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "meter_id"
+          ],
+          "references": "ENERGY_METER",
+          "referenced_columns": [
+            "meter_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "meter_id": "number",
+        "reading_timestamp": "string",
+        "total_energy_kwh": "number",
+        "peak_demand_kw": "number"
+      }
+    },
+    "AUTOMATION_RULE": {
+      "columns": [
+        "rule_id",
+        "automation_name",
+        "description",
+        "condition",
+        "status",
+        "created_at",
+        "home_id",
+        "created_by"
+      ],
+      "primary_key": [
+        "rule_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "rule_id": "number",
+        "automation_name": "string",
+        "description": "string",
+        "condition": "string",
+        "status": "string",
+        "created_at": "string",
+        "home_id": "number",
+        "created_by": "number"
+      }
+    },
+    "AUTOMATION_TRIGGER": {
+      "columns": [
+        "rule_id",
+        "trigger_id",
+        "trigger_type",
+        "threshold_value",
+        "operator",
+        "trigger_time"
+      ],
+      "primary_key": [
+        "rule_id",
+        "trigger_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "rule_id"
+          ],
+          "references": "AUTOMATION_RULE",
+          "referenced_columns": [
+            "rule_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "rule_id": "number",
+        "trigger_id": "number",
+        "trigger_type": "string",
+        "threshold_value": "number",
+        "operator": "string",
+        "trigger_time": "string"
+      }
+    },
+    "AUTOMATION_ACTION": {
+      "columns": [
+        "rule_id",
+        "action_num",
+        "action_type",
+        "action_value",
+        "execution_order",
+        "device_id"
+      ],
+      "primary_key": [
+        "rule_id",
+        "action_num"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "rule_id"
+          ],
+          "references": "AUTOMATION_RULE",
+          "referenced_columns": [
+            "rule_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "rule_id": "number",
+        "action_num": "number",
+        "action_type": "string",
+        "action_value": "string",
+        "execution_order": "number",
+        "device_id": "number"
+      }
+    },
+    "ACTION_TRIGGER": {
+      "columns": [
+        "rule_id",
+        "trigger_id",
+        "action_num"
+      ],
+      "primary_key": [
+        "rule_id",
+        "trigger_id",
+        "action_num"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "rule_id",
+            "trigger_id"
+          ],
+          "references": "AUTOMATION_TRIGGER",
+          "referenced_columns": [
+            "rule_id",
+            "trigger_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "rule_id",
+            "action_num"
+          ],
+          "references": "AUTOMATION_ACTION",
+          "referenced_columns": [
+            "rule_id",
+            "action_num"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "rule_id": "number",
+        "trigger_id": "number",
+        "action_num": "number"
+      }
+    },
+    "SCENE": {
+      "columns": [
+        "scene_id",
+        "scene_name",
+        "description",
+        "status",
+        "created_at",
+        "home_id",
+        "created_by"
+      ],
+      "primary_key": [
+        "scene_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "scene_id": "number",
+        "scene_name": "string",
+        "description": "string",
+        "status": "string",
+        "created_at": "string",
+        "home_id": "number",
+        "created_by": "number"
+      }
+    },
+    "SCENE_ACTION": {
+      "columns": [
+        "scene_id",
+        "scene_action_id",
+        "action_type",
+        "action_value",
+        "execution_order",
+        "device_id"
+      ],
+      "primary_key": [
+        "scene_id",
+        "scene_action_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "scene_id"
+          ],
+          "references": "SCENE",
+          "referenced_columns": [
+            "scene_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "scene_id": "number",
+        "scene_action_id": "number",
+        "action_type": "string",
+        "action_value": "string",
+        "execution_order": "number",
+        "device_id": "number"
+      }
+    },
+    "SCHEDULE": {
+      "columns": [
+        "schedule_id",
+        "schedule_name",
+        "start_time",
+        "end_time",
+        "recurrence_type",
+        "status",
+        "home_id",
+        "created_by"
+      ],
+      "primary_key": [
+        "schedule_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "created_by"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "schedule_id": "number",
+        "schedule_name": "string",
+        "start_time": "string",
+        "end_time": "string",
+        "recurrence_type": "string",
+        "status": "string",
+        "home_id": "number",
+        "created_by": "number"
+      }
+    },
+    "SCHEDULE_SCENE": {
+      "columns": [
+        "schedule_id",
+        "scene_id"
+      ],
+      "primary_key": [
+        "schedule_id",
+        "scene_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "schedule_id"
+          ],
+          "references": "SCHEDULE",
+          "referenced_columns": [
+            "schedule_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "scene_id"
+          ],
+          "references": "SCENE",
+          "referenced_columns": [
+            "scene_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "schedule_id": "number",
+        "scene_id": "number"
+      }
+    },
+    "SCHEDULE_DAY": {
+      "columns": [
+        "schedule_id",
+        "day_of_week"
+      ],
+      "primary_key": [
+        "schedule_id",
+        "day_of_week"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "schedule_id"
+          ],
+          "references": "SCHEDULE",
+          "referenced_columns": [
+            "schedule_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "schedule_id": "number",
+        "day_of_week": "string"
+      }
+    },
+    "ALERT_THRESHOLD": {
+      "columns": [
+        "threshold_id",
+        "threshold_type",
+        "threshold_value",
+        "unit",
+        "status",
+        "home_id"
+      ],
+      "primary_key": [
+        "threshold_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "threshold_id": "number",
+        "threshold_type": "string",
+        "threshold_value": "number",
+        "unit": "string",
+        "status": "string",
+        "home_id": "number"
+      }
+    },
+    "DEVICE_THRESHOLD": {
+      "columns": [
+        "device_id",
+        "threshold_id"
+      ],
+      "primary_key": [
+        "device_id",
+        "threshold_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "threshold_id"
+          ],
+          "references": "ALERT_THRESHOLD",
+          "referenced_columns": [
+            "threshold_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "device_id": "number",
+        "threshold_id": "number"
+      }
+    },
+    "ALERT": {
+      "columns": [
+        "alert_id",
+        "alert_type",
+        "message",
+        "generated_at",
+        "severity",
+        "status",
+        "threshold_id",
+        "device_id"
+      ],
+      "primary_key": [
+        "alert_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "threshold_id"
+          ],
+          "references": "ALERT_THRESHOLD",
+          "referenced_columns": [
+            "threshold_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "alert_id": "number",
+        "alert_type": "string",
+        "message": "string",
+        "generated_at": "string",
+        "severity": "string",
+        "status": "string",
+        "threshold_id": "number",
+        "device_id": "number"
+      }
+    },
+    "NOTIFICATION": {
+      "columns": [
+        "notification_id",
+        "notification_type",
+        "sent_at",
+        "read_at",
+        "status",
+        "alert_id",
+        "user_id"
+      ],
+      "primary_key": [
+        "notification_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "alert_id"
+          ],
+          "references": "ALERT",
+          "referenced_columns": [
+            "alert_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "user_id"
+          ],
+          "references": "USER",
+          "referenced_columns": [
+            "user_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "notification_id": "number",
+        "notification_type": "string",
+        "sent_at": "string",
+        "read_at": "string",
+        "status": "string",
+        "alert_id": "number",
+        "user_id": "number"
+      }
+    },
+    "SYSTEM_EVENT": {
+      "columns": [
+        "event_id",
+        "event_type",
+        "event_time",
+        "description",
+        "severity",
+        "status",
+        "home_id",
+        "device_id"
+      ],
+      "primary_key": [
+        "event_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "event_id": "number",
+        "event_type": "string",
+        "event_time": "string",
+        "description": "string",
+        "severity": "string",
+        "status": "string",
+        "home_id": "number",
+        "device_id": "number"
+      }
+    },
+    "UTILITY_PROVIDER": {
+      "columns": [
+        "provider_id",
+        "provider_name",
+        "phone",
+        "website",
+        "address"
+      ],
+      "primary_key": [
+        "provider_id"
+      ],
+      "unique": [],
+      "foreign_keys": [],
+      "relax_types": {
+        "provider_id": "number",
+        "provider_name": "string",
+        "phone": "string",
+        "website": "string",
+        "address": "string"
+      }
+    },
+    "UTILITY_ACCOUNT": {
+      "columns": [
+        "utility_account_id",
+        "account_number",
+        "contract_start",
+        "contract_end",
+        "status",
+        "provider_id",
+        "home_id"
+      ],
+      "primary_key": [
+        "utility_account_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "provider_id"
+          ],
+          "references": "UTILITY_PROVIDER",
+          "referenced_columns": [
+            "provider_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "utility_account_id": "number",
+        "account_number": "string",
+        "contract_start": "date",
+        "contract_end": "date",
+        "status": "string",
+        "provider_id": "number",
+        "home_id": "number"
+      }
+    },
+    "BILL_PLAN": {
+      "columns": [
+        "bill_plan_id",
+        "bill_plan_name",
+        "description",
+        "effective_from",
+        "effective_until",
+        "billing_cycle",
+        "provider_id"
+      ],
+      "primary_key": [
+        "bill_plan_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "provider_id"
+          ],
+          "references": "UTILITY_PROVIDER",
+          "referenced_columns": [
+            "provider_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "bill_plan_id": "number",
+        "bill_plan_name": "string",
+        "description": "string",
+        "effective_from": "date",
+        "effective_until": "date",
+        "billing_cycle": "string",
+        "provider_id": "number"
+      }
+    },
+    "BILL_RATE": {
+      "columns": [
+        "rate_id",
+        "rate_type",
+        "price_per_kwh",
+        "minimum_usage",
+        "maximum_usage",
+        "start_time",
+        "end_time",
+        "bill_plan_id"
+      ],
+      "primary_key": [
+        "rate_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "bill_plan_id"
+          ],
+          "references": "BILL_PLAN",
+          "referenced_columns": [
+            "bill_plan_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "rate_id": "number",
+        "rate_type": "string",
+        "price_per_kwh": "number",
+        "minimum_usage": "number",
+        "maximum_usage": "number",
+        "start_time": "string",
+        "end_time": "string",
+        "bill_plan_id": "number"
+      }
+    },
+    "BILLING_PERIOD": {
+      "columns": [
+        "utility_account_id",
+        "period_id",
+        "start_date",
+        "end_date",
+        "total_consumption"
+      ],
+      "primary_key": [
+        "utility_account_id",
+        "period_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "utility_account_id"
+          ],
+          "references": "UTILITY_ACCOUNT",
+          "referenced_columns": [
+            "utility_account_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "utility_account_id": "number",
+        "period_id": "number",
+        "start_date": "date",
+        "end_date": "date",
+        "total_consumption": "number"
+      }
+    },
+    "ENERGY_BILL": {
+      "columns": [
+        "utility_account_id",
+        "period_id",
+        "energy_cost",
+        "tax_amount",
+        "fixed_charge",
+        "due_date",
+        "status",
+        "bill_plan_id"
+      ],
+      "primary_key": [
+        "utility_account_id",
+        "period_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "utility_account_id",
+            "period_id"
+          ],
+          "references": "BILLING_PERIOD",
+          "referenced_columns": [
+            "utility_account_id",
+            "period_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "bill_plan_id"
+          ],
+          "references": "BILL_PLAN",
+          "referenced_columns": [
+            "bill_plan_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "utility_account_id": "number",
+        "period_id": "number",
+        "energy_cost": "number",
+        "tax_amount": "number",
+        "fixed_charge": "number",
+        "due_date": "date",
+        "status": "string",
+        "bill_plan_id": "number"
+      }
+    },
+    "PAYMENT": {
+      "columns": [
+        "utility_account_id",
+        "period_id",
+        "payment_id",
+        "payment_date",
+        "amount",
+        "payment_method",
+        "transaction_reference",
+        "status"
+      ],
+      "primary_key": [
+        "utility_account_id",
+        "period_id",
+        "payment_id"
+      ],
+      "unique": [
+        "transaction_reference"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "utility_account_id",
+            "period_id"
+          ],
+          "references": "ENERGY_BILL",
+          "referenced_columns": [
+            "utility_account_id",
+            "period_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "utility_account_id": "number",
+        "period_id": "number",
+        "payment_id": "number",
+        "payment_date": "date",
+        "amount": "number",
+        "payment_method": "string",
+        "transaction_reference": "string",
+        "status": "string"
+      }
+    },
+    "ENERGY_SOURCE": {
+      "columns": [
+        "source_id",
+        "source_type",
+        "capacity_kwp",
+        "azimuth_angle",
+        "tilt_angle",
+        "installation_date",
+        "status",
+        "home_id"
+      ],
+      "primary_key": [
+        "source_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "home_id"
+          ],
+          "references": "HOME",
+          "referenced_columns": [
+            "home_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "source_id": "number",
+        "source_type": "string",
+        "capacity_kwp": "number",
+        "azimuth_angle": "number",
+        "tilt_angle": "number",
+        "installation_date": "date",
+        "status": "string",
+        "home_id": "number"
+      }
+    },
+    "INVERTER": {
+      "columns": [
+        "inverter_id",
+        "rated_ac_output_kw",
+        "efficiency_rating",
+        "grid_tied_status",
+        "current_mode",
+        "device_id"
+      ],
+      "primary_key": [
+        "inverter_id"
+      ],
+      "unique": [
+        "device_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "inverter_id": "number",
+        "rated_ac_output_kw": "number",
+        "efficiency_rating": "number",
+        "grid_tied_status": "string",
+        "current_mode": "string",
+        "device_id": "number"
+      }
+    },
+    "STORAGE_UNIT": {
+      "columns": [
+        "storage_id",
+        "usable_capacity_kwh",
+        "max_charge_rate_kw",
+        "max_discharge_rate_kw",
+        "current_soc_percentage",
+        "health_status",
+        "device_id",
+        "inverter_id"
+      ],
+      "primary_key": [
+        "storage_id"
+      ],
+      "unique": [
+        "device_id"
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "device_id"
+          ],
+          "references": "DEVICE",
+          "referenced_columns": [
+            "device_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "inverter_id"
+          ],
+          "references": "INVERTER",
+          "referenced_columns": [
+            "inverter_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "storage_id": "number",
+        "usable_capacity_kwh": "number",
+        "max_charge_rate_kw": "number",
+        "max_discharge_rate_kw": "number",
+        "current_soc_percentage": "number",
+        "health_status": "string",
+        "device_id": "number",
+        "inverter_id": "number"
+      }
+    },
+    "DER_TELEMETRY": {
+      "columns": [
+        "inverter_id",
+        "timestamp",
+        "energy_generated_kwh",
+        "energy_stored_kwh",
+        "energy_discharged_kwh",
+        "grid_feed_in_kwh",
+        "source_id",
+        "storage_id"
+      ],
+      "primary_key": [
+        "inverter_id",
+        "timestamp"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "inverter_id"
+          ],
+          "references": "INVERTER",
+          "referenced_columns": [
+            "inverter_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "source_id"
+          ],
+          "references": "ENERGY_SOURCE",
+          "referenced_columns": [
+            "source_id"
+          ],
+          "nullable": true
+        },
+        {
+          "columns": [
+            "storage_id"
+          ],
+          "references": "STORAGE_UNIT",
+          "referenced_columns": [
+            "storage_id"
+          ],
+          "nullable": true
+        }
+      ],
+      "relax_types": {
+        "inverter_id": "number",
+        "timestamp": "string",
+        "energy_generated_kwh": "number",
+        "energy_stored_kwh": "number",
+        "energy_discharged_kwh": "number",
+        "grid_feed_in_kwh": "number",
+        "source_id": "number",
+        "storage_id": "number"
+      }
+    },
+    "SOURCE_STORAGE": {
+      "columns": [
+        "source_id",
+        "storage_id"
+      ],
+      "primary_key": [
+        "source_id",
+        "storage_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "source_id"
+          ],
+          "references": "ENERGY_SOURCE",
+          "referenced_columns": [
+            "source_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "storage_id"
+          ],
+          "references": "STORAGE_UNIT",
+          "referenced_columns": [
+            "storage_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "source_id": "number",
+        "storage_id": "number"
+      }
+    },
+    "INVERTER_SOURCE": {
+      "columns": [
+        "source_id",
+        "inverter_id"
+      ],
+      "primary_key": [
+        "source_id",
+        "inverter_id"
+      ],
+      "unique": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "source_id"
+          ],
+          "references": "ENERGY_SOURCE",
+          "referenced_columns": [
+            "source_id"
+          ],
+          "nullable": false
+        },
+        {
+          "columns": [
+            "inverter_id"
+          ],
+          "references": "INVERTER",
+          "referenced_columns": [
+            "inverter_id"
+          ],
+          "nullable": false
+        }
+      ],
+      "relax_types": {
+        "source_id": "number",
+        "inverter_id": "number"
+      }
+    }
+  },
+  "tables": {
+    "USER": [
+      {
+        "user_id": 1,
+        "first_name": "Mariam",
+        "last_name": "Hassan",
+        "email": "user1@example.test",
+        "birthdate": "1992-04-12",
+        "phone_number": "+200000000001",
+        "gender": "Female",
+        "password_hash": "DEMO_ONLY_01",
+        "mfa_method": "TOTP",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 2,
+        "first_name": "Omar",
+        "last_name": "Ali",
+        "email": "user2@example.test",
+        "birthdate": "1993-04-12",
+        "phone_number": "+200000000002",
+        "gender": "Male",
+        "password_hash": "DEMO_ONLY_02",
+        "mfa_method": "TOTP",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 3,
+        "first_name": "Nour",
+        "last_name": "Samir",
+        "email": "user3@example.test",
+        "birthdate": "1994-04-12",
+        "phone_number": "+200000000003",
+        "gender": "Female",
+        "password_hash": "DEMO_ONLY_03",
+        "mfa_method": "None",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 4,
+        "first_name": "Youssef",
+        "last_name": "Adel",
+        "email": "user4@example.test",
+        "birthdate": "1995-04-12",
+        "phone_number": "+200000000004",
+        "gender": "Male",
+        "password_hash": "DEMO_ONLY_04",
+        "mfa_method": "TOTP",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 5,
+        "first_name": "Salma",
+        "last_name": "Ibrahim",
+        "email": "user5@example.test",
+        "birthdate": "1996-04-12",
+        "phone_number": "+200000000005",
+        "gender": "Female",
+        "password_hash": "DEMO_ONLY_05",
+        "mfa_method": "None",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 6,
+        "first_name": "Adam",
+        "last_name": "Omar",
+        "email": "user6@example.test",
+        "birthdate": "2014-05-10",
+        "phone_number": "+200000000006",
+        "gender": "Male",
+        "password_hash": "DEMO_ONLY_06",
+        "mfa_method": "None",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      },
+      {
+        "user_id": 7,
+        "first_name": "Laila",
+        "last_name": "Mahmoud",
+        "email": "user7@example.test",
+        "birthdate": "1998-04-12",
+        "phone_number": "+200000000007",
+        "gender": "Female",
+        "password_hash": "DEMO_ONLY_07",
+        "mfa_method": "None",
+        "status": "Suspended",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-05 14:00:00"
+      },
+      {
+        "user_id": 8,
+        "first_name": "Hana",
+        "last_name": "Kamal",
+        "email": "user8@example.test",
+        "birthdate": "1999-04-12",
+        "phone_number": "+200000000008",
+        "gender": "Female",
+        "password_hash": "DEMO_ONLY_08",
+        "mfa_method": "TOTP",
+        "status": "Active",
+        "created_at": "2026-10-01",
+        "last_login": "2026-12-20 09:00:00"
+      }
+    ],
+    "ROLE": [
+      {
+        "role_id": 1,
+        "role_name": "Home Owner",
+        "description": "Manage home and devices",
+        "is_system_role": true
+      },
+      {
+        "role_id": 2,
+        "role_name": "Resident",
+        "description": "Use authorized devices",
+        "is_system_role": true
+      },
+      {
+        "role_id": 3,
+        "role_name": "Guest",
+        "description": "Temporary access",
+        "is_system_role": true
+      },
+      {
+        "role_id": 4,
+        "role_name": "Child",
+        "description": "Restricted device control",
+        "is_system_role": true
+      }
+    ],
+    "PERMISSION": [
+      {
+        "permission_id": 1,
+        "permission_code": "device:view",
+        "resource_type": "Device",
+        "risk_level": "Low",
+        "description": "View devices"
+      },
+      {
+        "permission_id": 2,
+        "permission_code": "device:control",
+        "resource_type": "Device",
+        "risk_level": "Medium",
+        "description": "Control devices"
+      },
+      {
+        "permission_id": 3,
+        "permission_code": "device:manage",
+        "resource_type": "Device",
+        "risk_level": "High",
+        "description": "Register or edit devices"
+      },
+      {
+        "permission_id": 4,
+        "permission_code": "room:view",
+        "resource_type": "Room",
+        "risk_level": "Low",
+        "description": "View assigned rooms"
+      },
+      {
+        "permission_id": 5,
+        "permission_code": "automation:manage",
+        "resource_type": "Automation",
+        "risk_level": "High",
+        "description": "Manage automation"
+      },
+      {
+        "permission_id": 6,
+        "permission_code": "billing:view",
+        "resource_type": "Billing",
+        "risk_level": "Medium",
+        "description": "View energy bills"
+      },
+      {
+        "permission_id": 7,
+        "permission_code": "device:unlock",
+        "resource_type": "Device",
+        "risk_level": "Critical",
+        "description": "Unlock permitted devices"
+      }
+    ],
+    "USER_ROLE": [
+      {
+        "user_id": 1,
+        "home_id": 1,
+        "role_id": 1,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 2,
+        "home_id": 2,
+        "role_id": 1,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 3,
+        "home_id": 1,
+        "role_id": 2,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 3,
+        "home_id": 2,
+        "role_id": 3,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": "2026-12-31"
+      },
+      {
+        "user_id": 4,
+        "home_id": 3,
+        "role_id": 1,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 5,
+        "home_id": 2,
+        "role_id": 2,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 6,
+        "home_id": 1,
+        "role_id": 4,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 7,
+        "home_id": 3,
+        "role_id": 3,
+        "status": "Revoked",
+        "valid_from": "2026-11-01",
+        "valid_until": "2026-12-10"
+      },
+      {
+        "user_id": 8,
+        "home_id": 4,
+        "role_id": 1,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": null
+      },
+      {
+        "user_id": 1,
+        "home_id": 3,
+        "role_id": 3,
+        "status": "Active",
+        "valid_from": "2026-11-01",
+        "valid_until": "2026-12-31"
+      }
+    ],
+    "ROLE_PERMISSION": [
+      {
+        "role_id": 1,
+        "permission_id": 1
+      },
+      {
+        "role_id": 1,
+        "permission_id": 2
+      },
+      {
+        "role_id": 1,
+        "permission_id": 3
+      },
+      {
+        "role_id": 1,
+        "permission_id": 4
+      },
+      {
+        "role_id": 1,
+        "permission_id": 5
+      },
+      {
+        "role_id": 1,
+        "permission_id": 6
+      },
+      {
+        "role_id": 1,
+        "permission_id": 7
+      },
+      {
+        "role_id": 2,
+        "permission_id": 1
+      },
+      {
+        "role_id": 2,
+        "permission_id": 2
+      },
+      {
+        "role_id": 2,
+        "permission_id": 4
+      },
+      {
+        "role_id": 2,
+        "permission_id": 6
+      },
+      {
+        "role_id": 3,
+        "permission_id": 1
+      },
+      {
+        "role_id": 3,
+        "permission_id": 4
+      },
+      {
+        "role_id": 4,
+        "permission_id": 1
+      },
+      {
+        "role_id": 4,
+        "permission_id": 4
+      }
+    ],
+    "ACCESS_GRANT": [
+      {
+        "access_grant_id": 1,
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31",
+        "status": "Active",
+        "user_id": 3,
+        "home_id": 2,
+        "room_id": 5,
+        "zone_id": null
+      },
+      {
+        "access_grant_id": 2,
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31",
+        "status": "Active",
+        "user_id": 3,
+        "home_id": 2,
+        "room_id": null,
+        "zone_id": 3
+      },
+      {
+        "access_grant_id": 3,
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31",
+        "status": "Active",
+        "user_id": 6,
+        "home_id": 1,
+        "room_id": 3,
+        "zone_id": null
+      },
+      {
+        "access_grant_id": 4,
+        "valid_from": "2026-11-01",
+        "valid_until": "2026-12-10",
+        "status": "Revoked",
+        "user_id": 7,
+        "home_id": 3,
+        "room_id": null,
+        "zone_id": 5
+      },
+      {
+        "access_grant_id": 5,
+        "valid_from": "2026-12-01",
+        "valid_until": "2026-12-31",
+        "status": "Active",
+        "user_id": 1,
+        "home_id": 3,
+        "room_id": null,
+        "zone_id": 5
+      }
+    ],
+    "AUDIT_LOG": [
+      {
+        "log_id": 1,
+        "timestamp": "2026-12-19 18:00:00",
+        "actor_type": "User",
+        "action_type": "Turn ON",
+        "old_value": "OFF",
+        "new_value": "ON",
+        "status": "Success",
+        "home_id": 1,
+        "device_id": 1,
+        "actor_id": 1
+      },
+      {
+        "log_id": 2,
+        "timestamp": "2026-12-20 22:00:00",
+        "actor_type": "Automation",
+        "action_type": "Turn OFF",
+        "old_value": "ON",
+        "new_value": "OFF",
+        "status": "Success",
+        "home_id": 1,
+        "device_id": 1,
+        "actor_id": null
+      },
+      {
+        "log_id": 3,
+        "timestamp": "2026-12-20 16:00:00",
+        "actor_type": "User",
+        "action_type": "Turn ON",
+        "old_value": "OFF",
+        "new_value": "OFF",
+        "status": "Failure",
+        "home_id": 1,
+        "device_id": 4,
+        "actor_id": 1
+      },
+      {
+        "log_id": 4,
+        "timestamp": "2026-12-20 14:00:00",
+        "actor_type": "User",
+        "action_type": "Set Temperature",
+        "old_value": "27",
+        "new_value": "25",
+        "status": "Success",
+        "home_id": 2,
+        "device_id": 8,
+        "actor_id": 2
+      },
+      {
+        "log_id": 5,
+        "timestamp": "2026-12-19 10:00:00",
+        "actor_type": "Device",
+        "action_type": "Status change",
+        "old_value": "Online",
+        "new_value": "Faulty",
+        "status": "Success",
+        "home_id": 3,
+        "device_id": 18,
+        "actor_id": null
+      },
+      {
+        "log_id": 6,
+        "timestamp": "2026-12-20 09:00:00",
+        "actor_type": "System",
+        "action_type": "Login audit",
+        "old_value": null,
+        "new_value": "Authenticated",
+        "status": "Success",
+        "home_id": 1,
+        "device_id": null,
+        "actor_id": null
+      }
+    ],
+    "HOME": [
+      {
+        "home_id": 1,
+        "home_name": "Nile House",
+        "address": "Demo Street 1",
+        "country": "Egypt",
+        "postal_code": "11511",
+        "home_type": "Residential",
+        "created_at": "2026-10-01",
+        "status": "Active"
+      },
+      {
+        "home_id": 2,
+        "home_name": "Sea View Home",
+        "address": "Demo Street 2",
+        "country": "Egypt",
+        "postal_code": "21500",
+        "home_type": "Residential",
+        "created_at": "2026-10-01",
+        "status": "Active"
+      },
+      {
+        "home_id": 3,
+        "home_name": "Green Villa",
+        "address": "Demo Street 3",
+        "country": "Egypt",
+        "postal_code": "32511",
+        "home_type": "Residential",
+        "created_at": "2026-11-01",
+        "status": "Active"
+      },
+      {
+        "home_id": 4,
+        "home_name": "Studio Flat",
+        "address": "Demo Street 4",
+        "country": "Egypt",
+        "postal_code": "11511",
+        "home_type": "Residential",
+        "created_at": "2026-11-01",
+        "status": "Inactive"
+      }
+    ],
+    "POSTAL_AREA": [
+      {
+        "country": "Egypt",
+        "postal_code": "11511",
+        "city": "Cairo"
+      },
+      {
+        "country": "Egypt",
+        "postal_code": "21500",
+        "city": "Alexandria"
+      },
+      {
+        "country": "Egypt",
+        "postal_code": "32511",
+        "city": "Shebin El-Kom"
+      }
+    ],
+    "FLOOR": [
+      {
+        "floor_id": 1,
+        "floor_name": "Ground Floor",
+        "floor_number": 0,
+        "description": "Common living area",
+        "home_id": 1
+      },
+      {
+        "floor_id": 2,
+        "floor_name": "First Floor",
+        "floor_number": 1,
+        "description": "Bedrooms",
+        "home_id": 1
+      },
+      {
+        "floor_id": 3,
+        "floor_name": "Ground Floor",
+        "floor_number": 0,
+        "description": "Main floor",
+        "home_id": 2
+      },
+      {
+        "floor_id": 4,
+        "floor_name": "Ground Floor",
+        "floor_number": 0,
+        "description": "Main floor",
+        "home_id": 3
+      },
+      {
+        "floor_id": 5,
+        "floor_name": "First Floor",
+        "floor_number": 1,
+        "description": "Private floor",
+        "home_id": 3
+      },
+      {
+        "floor_id": 6,
+        "floor_name": "Ground Floor",
+        "floor_number": 0,
+        "description": "Studio level",
+        "home_id": 4
+      }
+    ],
+    "ROOM": [
+      {
+        "room_id": 1,
+        "room_name": "Living Room",
+        "room_type": "Living Room",
+        "description": "Living Room area",
+        "status": "Active",
+        "floor_id": 1
+      },
+      {
+        "room_id": 2,
+        "room_name": "Kitchen",
+        "room_type": "Kitchen",
+        "description": "Kitchen area",
+        "status": "Active",
+        "floor_id": 1
+      },
+      {
+        "room_id": 3,
+        "room_name": "Bedroom",
+        "room_type": "Bedroom",
+        "description": "Bedroom area",
+        "status": "Active",
+        "floor_id": 2
+      },
+      {
+        "room_id": 4,
+        "room_name": "Study",
+        "room_type": "Study",
+        "description": "Study area",
+        "status": "Active",
+        "floor_id": 2
+      },
+      {
+        "room_id": 5,
+        "room_name": "Living Room",
+        "room_type": "Living Room",
+        "description": "Living Room area",
+        "status": "Active",
+        "floor_id": 3
+      },
+      {
+        "room_id": 6,
+        "room_name": "Kitchen",
+        "room_type": "Kitchen",
+        "description": "Kitchen area",
+        "status": "Active",
+        "floor_id": 3
+      },
+      {
+        "room_id": 7,
+        "room_name": "Balcony",
+        "room_type": "Outdoor",
+        "description": "Balcony area",
+        "status": "Active",
+        "floor_id": 3
+      },
+      {
+        "room_id": 8,
+        "room_name": "Living Room",
+        "room_type": "Living Room",
+        "description": "Living Room area",
+        "status": "Active",
+        "floor_id": 4
+      },
+      {
+        "room_id": 9,
+        "room_name": "Bedroom",
+        "room_type": "Bedroom",
+        "description": "Bedroom area",
+        "status": "Active",
+        "floor_id": 5
+      },
+      {
+        "room_id": 10,
+        "room_name": "Garage",
+        "room_type": "Garage",
+        "description": "Garage area",
+        "status": "Active",
+        "floor_id": 4
+      },
+      {
+        "room_id": 11,
+        "room_name": "Studio",
+        "room_type": "Living Room",
+        "description": "Studio area",
+        "status": "Inactive",
+        "floor_id": 6
+      }
+    ],
+    "ZONE": [
+      {
+        "zone_id": 1,
+        "zone_name": "Common Zone",
+        "description": "Common Zone rooms",
+        "home_id": 1
+      },
+      {
+        "zone_id": 2,
+        "zone_name": "Private Zone",
+        "description": "Private Zone rooms",
+        "home_id": 1
+      },
+      {
+        "zone_id": 3,
+        "zone_name": "Living Zone",
+        "description": "Living Zone rooms",
+        "home_id": 2
+      },
+      {
+        "zone_id": 4,
+        "zone_name": "Outdoor Zone",
+        "description": "Outdoor Zone rooms",
+        "home_id": 2
+      },
+      {
+        "zone_id": 5,
+        "zone_name": "Living Zone",
+        "description": "Living Zone rooms",
+        "home_id": 3
+      },
+      {
+        "zone_id": 6,
+        "zone_name": "Renewable Zone",
+        "description": "Renewable Zone rooms",
+        "home_id": 3
+      },
+      {
+        "zone_id": 7,
+        "zone_name": "Studio Zone",
+        "description": "Studio Zone rooms",
+        "home_id": 4
+      }
+    ],
+    "ZONE_ROOM": [
+      {
+        "zone_id": 1,
+        "room_id": 1
+      },
+      {
+        "zone_id": 1,
+        "room_id": 2
+      },
+      {
+        "zone_id": 2,
+        "room_id": 3
+      },
+      {
+        "zone_id": 2,
+        "room_id": 4
+      },
+      {
+        "zone_id": 3,
+        "room_id": 5
+      },
+      {
+        "zone_id": 3,
+        "room_id": 6
+      },
+      {
+        "zone_id": 4,
+        "room_id": 7
+      },
+      {
+        "zone_id": 5,
+        "room_id": 8
+      },
+      {
+        "zone_id": 5,
+        "room_id": 9
+      },
+      {
+        "zone_id": 6,
+        "room_id": 10
+      },
+      {
+        "zone_id": 7,
+        "room_id": 11
+      }
+    ],
+    "DEVICE_TYPE": [
+      {
+        "device_type_id": 1,
+        "type_name": "Light",
+        "description": "Smart lighting",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 2,
+        "type_name": "AC",
+        "description": "Air conditioner",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 3,
+        "type_name": "Refrigerator",
+        "description": "Cooling appliance",
+        "energy_monitoring_supported": true,
+        "controllable": false
+      },
+      {
+        "device_type_id": 4,
+        "type_name": "TV",
+        "description": "Smart television",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 5,
+        "type_name": "Plug",
+        "description": "Smart power plug",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 6,
+        "type_name": "Inverter",
+        "description": "DC to AC inverter",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 7,
+        "type_name": "Battery",
+        "description": "Energy storage",
+        "energy_monitoring_supported": true,
+        "controllable": false
+      },
+      {
+        "device_type_id": 8,
+        "type_name": "EV Charger",
+        "description": "Electric vehicle charger",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      },
+      {
+        "device_type_id": 9,
+        "type_name": "Hub",
+        "description": "Home controller",
+        "energy_monitoring_supported": true,
+        "controllable": true
+      }
+    ],
+    "DEVICE_MODEL": [
+      {
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "device_type_id": 1,
+        "power_rating": 12
+      },
+      {
+        "manufacturer": "DemoTech",
+        "model": "AC-1500",
+        "device_type_id": 2,
+        "power_rating": 1500
+      },
+      {
+        "manufacturer": "FrostLab",
+        "model": "FR-180",
+        "device_type_id": 3,
+        "power_rating": 180
+      },
+      {
+        "manufacturer": "VisionLab",
+        "model": "TV-110",
+        "device_type_id": 4,
+        "power_rating": 110
+      },
+      {
+        "manufacturer": "DemoTech",
+        "model": "PLUG-2000",
+        "device_type_id": 5,
+        "power_rating": 2000
+      },
+      {
+        "manufacturer": "SolarLab",
+        "model": "INV-5000",
+        "device_type_id": 6,
+        "power_rating": 5000
+      },
+      {
+        "manufacturer": "SolarLab",
+        "model": "BAT-5000",
+        "device_type_id": 7,
+        "power_rating": 2500
+      },
+      {
+        "manufacturer": "ChargeLab",
+        "model": "EV-3600",
+        "device_type_id": 8,
+        "power_rating": 3600
+      },
+      {
+        "manufacturer": "DemoTech",
+        "model": "HUB-10",
+        "device_type_id": 9,
+        "power_rating": 10
+      }
+    ],
+    "DEVICE": [
+      {
+        "device_id": 1,
+        "device_name": "Living Light",
+        "serial_number": "SHEMS-SN-0001",
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 1,
+        "home_id": 1
+      },
+      {
+        "device_id": 2,
+        "device_name": "Living AC",
+        "serial_number": "SHEMS-SN-0002",
+        "manufacturer": "DemoTech",
+        "model": "AC-1500",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 1,
+        "home_id": 1
+      },
+      {
+        "device_id": 3,
+        "device_name": "Kitchen Fridge",
+        "serial_number": "SHEMS-SN-0003",
+        "manufacturer": "FrostLab",
+        "model": "FR-180",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 2,
+        "home_id": 1
+      },
+      {
+        "device_id": 4,
+        "device_name": "Bedroom Light",
+        "serial_number": "SHEMS-SN-0004",
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "installation_date": "2026-11-01",
+        "status": "Offline",
+        "firmware_version": "1.0",
+        "room_id": 3,
+        "home_id": 1
+      },
+      {
+        "device_id": 5,
+        "device_name": "Living TV",
+        "serial_number": "SHEMS-SN-0005",
+        "manufacturer": "VisionLab",
+        "model": "TV-110",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 1,
+        "home_id": 1
+      },
+      {
+        "device_id": 6,
+        "device_name": "Study Plug",
+        "serial_number": "SHEMS-SN-0006",
+        "manufacturer": "DemoTech",
+        "model": "PLUG-2000",
+        "installation_date": "2026-11-01",
+        "status": "Faulty",
+        "firmware_version": "1.0",
+        "room_id": null,
+        "home_id": 1
+      },
+      {
+        "device_id": 7,
+        "device_name": "Home Hub",
+        "serial_number": "SHEMS-SN-0007",
+        "manufacturer": "DemoTech",
+        "model": "HUB-10",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": null,
+        "home_id": 1
+      },
+      {
+        "device_id": 8,
+        "device_name": "Sea Living AC",
+        "serial_number": "SHEMS-SN-0008",
+        "manufacturer": "DemoTech",
+        "model": "AC-1500",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 5,
+        "home_id": 2
+      },
+      {
+        "device_id": 9,
+        "device_name": "Sea Kitchen Fridge",
+        "serial_number": "SHEMS-SN-0009",
+        "manufacturer": "FrostLab",
+        "model": "FR-180",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 6,
+        "home_id": 2
+      },
+      {
+        "device_id": 10,
+        "device_name": "Sea Living Light",
+        "serial_number": "SHEMS-SN-0010",
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 5,
+        "home_id": 2
+      },
+      {
+        "device_id": 11,
+        "device_name": "Balcony Light",
+        "serial_number": "SHEMS-SN-0011",
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "installation_date": "2026-11-01",
+        "status": "Offline",
+        "firmware_version": "1.0",
+        "room_id": 7,
+        "home_id": 2
+      },
+      {
+        "device_id": 12,
+        "device_name": "EV Charger",
+        "serial_number": "SHEMS-SN-0012",
+        "manufacturer": "ChargeLab",
+        "model": "EV-3600",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": null,
+        "home_id": 2
+      },
+      {
+        "device_id": 13,
+        "device_name": "Villa Living Light",
+        "serial_number": "SHEMS-SN-0013",
+        "manufacturer": "DemoTech",
+        "model": "LED-12",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 8,
+        "home_id": 3
+      },
+      {
+        "device_id": 14,
+        "device_name": "Villa Bedroom AC",
+        "serial_number": "SHEMS-SN-0014",
+        "manufacturer": "DemoTech",
+        "model": "AC-1500",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 9,
+        "home_id": 3
+      },
+      {
+        "device_id": 15,
+        "device_name": "Villa Inverter",
+        "serial_number": "SHEMS-SN-0015",
+        "manufacturer": "SolarLab",
+        "model": "INV-5000",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 10,
+        "home_id": 3
+      },
+      {
+        "device_id": 16,
+        "device_name": "Villa Battery",
+        "serial_number": "SHEMS-SN-0016",
+        "manufacturer": "SolarLab",
+        "model": "BAT-5000",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": 10,
+        "home_id": 3
+      },
+      {
+        "device_id": 17,
+        "device_name": "Villa Plug",
+        "serial_number": "SHEMS-SN-0017",
+        "manufacturer": "DemoTech",
+        "model": "PLUG-2000",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": 8,
+        "home_id": 3
+      },
+      {
+        "device_id": 18,
+        "device_name": "Villa TV",
+        "serial_number": "SHEMS-SN-0018",
+        "manufacturer": "VisionLab",
+        "model": "TV-110",
+        "installation_date": "2026-11-01",
+        "status": "Faulty",
+        "firmware_version": "1.0",
+        "room_id": 8,
+        "home_id": 3
+      },
+      {
+        "device_id": 19,
+        "device_name": "Sea Inverter",
+        "serial_number": "SHEMS-SN-0019",
+        "manufacturer": "SolarLab",
+        "model": "INV-5000",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "2.0",
+        "room_id": null,
+        "home_id": 2
+      },
+      {
+        "device_id": 20,
+        "device_name": "Sea Battery",
+        "serial_number": "SHEMS-SN-0020",
+        "manufacturer": "SolarLab",
+        "model": "BAT-5000",
+        "installation_date": "2026-11-01",
+        "status": "Online",
+        "firmware_version": "1.0",
+        "room_id": null,
+        "home_id": 2
+      }
+    ],
+    "DEVICE_STATE": [
+      {
+        "device_id": 1,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 1,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 1,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 2,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 2,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 2,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 3,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 3,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 3,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 4,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 4,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 4,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": 0,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 5,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 55.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 5,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 55.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 5,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 55.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 6,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 6,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 6,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 7,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 5.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 7,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 5.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 7,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 5.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 8,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 8,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 8,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 9,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 9,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 9,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 90.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 10,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 10,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 10,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 11,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 11,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 11,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": 0,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 12,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 1800.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 12,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 1800.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 12,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 1800.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 13,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 13,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 13,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 6.0,
+        "temperature": null,
+        "brightness": 75,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 14,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 14,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 14,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 750.0,
+        "temperature": 24,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 17,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "ON",
+        "current_value": 1000.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 17,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "ON",
+        "current_value": 1000.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 17,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": 1000.0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 18,
+        "state_id": 1,
+        "state_time": "2026-12-18 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 18,
+        "state_id": 2,
+        "state_time": "2026-12-19 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 18,
+        "state_id": 3,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "OFF",
+        "current_value": 0,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Standby"
+      },
+      {
+        "device_id": 15,
+        "state_id": 1,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": null,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 16,
+        "state_id": 1,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": null,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 19,
+        "state_id": 1,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": null,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      },
+      {
+        "device_id": 20,
+        "state_id": 1,
+        "state_time": "2026-12-20 18:00:00",
+        "power_state": "ON",
+        "current_value": null,
+        "temperature": null,
+        "brightness": null,
+        "mode": "Normal"
+      }
+    ],
+    "DEVICE_CONNECTION": [
+      {
+        "device_id": 1,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.1",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 2,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.2",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 3,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.3",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 4,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.4",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": "2026-12-20 08:00:00",
+        "status": "Disconnected"
+      },
+      {
+        "device_id": 5,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.5",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 6,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.6",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": "2026-12-20 08:00:00",
+        "status": "Disconnected"
+      },
+      {
+        "device_id": 7,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.7",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 8,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome2",
+        "ip_address": "192.0.2.8",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 9,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome2",
+        "ip_address": "192.0.2.9",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 10,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome2",
+        "ip_address": "192.0.2.10",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 11,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome2",
+        "ip_address": "192.0.2.11",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": "2026-12-20 08:00:00",
+        "status": "Disconnected"
+      },
+      {
+        "device_id": 12,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome2",
+        "ip_address": "192.0.2.12",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 13,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome3",
+        "ip_address": "192.0.2.13",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 14,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome3",
+        "ip_address": "192.0.2.14",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 17,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome3",
+        "ip_address": "192.0.2.17",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 18,
+        "connection_num": 1,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome3",
+        "ip_address": "192.0.2.18",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": "2026-12-20 08:00:00",
+        "status": "Disconnected"
+      },
+      {
+        "device_id": 15,
+        "connection_num": 1,
+        "connection_type": "Ethernet",
+        "network_name": "DemoDER",
+        "ip_address": "192.0.2.15",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 16,
+        "connection_num": 1,
+        "connection_type": "Ethernet",
+        "network_name": "DemoDER",
+        "ip_address": "192.0.2.16",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 19,
+        "connection_num": 1,
+        "connection_type": "Ethernet",
+        "network_name": "DemoDER",
+        "ip_address": "192.0.2.19",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 20,
+        "connection_num": 1,
+        "connection_type": "Ethernet",
+        "network_name": "DemoDER",
+        "ip_address": "192.0.2.20",
+        "connected_at": "2026-12-17 08:00:00",
+        "disconnected_at": null,
+        "status": "Connected"
+      },
+      {
+        "device_id": 4,
+        "connection_num": 2,
+        "connection_type": "Wi-Fi",
+        "network_name": "DemoHome1",
+        "ip_address": "192.0.2.104",
+        "connected_at": "2026-12-21 08:00:00",
+        "disconnected_at": "2026-12-21 09:00:00",
+        "status": "Disconnected"
+      }
+    ],
+    "DEVICE_COMMAND": [
+      {
+        "device_id": 1,
+        "command_num": 1,
+        "command_type": "Turn ON",
+        "command_value": "ON",
+        "issued_at": "2026-12-19 18:00:00",
+        "executed_at": "2026-12-19 18:01:00",
+        "status": "Successful",
+        "issued_by": 1
+      },
+      {
+        "device_id": 1,
+        "command_num": 2,
+        "command_type": "Turn OFF",
+        "command_value": "OFF",
+        "issued_at": "2026-12-20 22:00:00",
+        "executed_at": "2026-12-20 22:01:00",
+        "status": "Successful",
+        "issued_by": null
+      },
+      {
+        "device_id": 2,
+        "command_num": 1,
+        "command_type": "Set Temperature",
+        "command_value": "24",
+        "issued_at": "2026-12-20 12:00:00",
+        "executed_at": "2026-12-20 12:01:00",
+        "status": "Successful",
+        "issued_by": 3
+      },
+      {
+        "device_id": 4,
+        "command_num": 1,
+        "command_type": "Turn ON",
+        "command_value": "ON",
+        "issued_at": "2026-12-20 16:00:00",
+        "executed_at": null,
+        "status": "Failed",
+        "issued_by": 1
+      },
+      {
+        "device_id": 6,
+        "command_num": 1,
+        "command_type": "Turn ON",
+        "command_value": "ON",
+        "issued_at": "2026-12-20 19:00:00",
+        "executed_at": null,
+        "status": "Failed",
+        "issued_by": 1
+      },
+      {
+        "device_id": 8,
+        "command_num": 1,
+        "command_type": "Set Temperature",
+        "command_value": "25",
+        "issued_at": "2026-12-20 14:00:00",
+        "executed_at": "2026-12-20 14:01:00",
+        "status": "Successful",
+        "issued_by": 2
+      },
+      {
+        "device_id": 13,
+        "command_num": 1,
+        "command_type": "Turn ON",
+        "command_value": "ON",
+        "issued_at": "2026-12-20 18:00:00",
+        "executed_at": "2026-12-20 18:01:00",
+        "status": "Successful",
+        "issued_by": 4
+      },
+      {
+        "device_id": 17,
+        "command_num": 1,
+        "command_type": "Turn OFF",
+        "command_value": "OFF",
+        "issued_at": "2026-12-22 20:00:00",
+        "executed_at": null,
+        "status": "Pending",
+        "issued_by": 4
+      }
+    ],
+    "DEVICE_MAINTENANCE": [
+      {
+        "maintenance_id": 1,
+        "maintenance_type": "Repair",
+        "description": "Inspect faulty plug",
+        "scheduled_date": "2026-12-23",
+        "completed_date": null,
+        "cost": 150,
+        "status": "Scheduled",
+        "device_id": 6
+      },
+      {
+        "maintenance_id": 2,
+        "maintenance_type": "Inspection",
+        "description": "AC service",
+        "scheduled_date": "2026-12-15",
+        "completed_date": "2026-12-15",
+        "cost": 300,
+        "status": "Completed",
+        "device_id": 2
+      },
+      {
+        "maintenance_id": 3,
+        "maintenance_type": "Repair",
+        "description": "TV diagnostics",
+        "scheduled_date": "2026-12-24",
+        "completed_date": null,
+        "cost": 200,
+        "status": "Scheduled",
+        "device_id": 18
+      },
+      {
+        "maintenance_id": 4,
+        "maintenance_type": "Inspection",
+        "description": "Inverter safety inspection",
+        "scheduled_date": "2026-12-17",
+        "completed_date": "2026-12-17",
+        "cost": 400,
+        "status": "Completed",
+        "device_id": 15
+      }
+    ],
+    "FIRMWARE": [
+      {
+        "firmware_id": 1,
+        "version_number": "1.0",
+        "release_date": "2026-09-01",
+        "download_location": "https://example.test/firmware/v1",
+        "is_latest": false
+      },
+      {
+        "firmware_id": 2,
+        "version_number": "2.0",
+        "release_date": "2026-12-01",
+        "download_location": "https://example.test/firmware/v2",
+        "is_latest": true
+      }
+    ],
+    "FIRMWARE_COMPATIBILITY": [
+      {
+        "firmware_id": 1,
+        "device_type_id": 1
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 2
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 3
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 4
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 5
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 6
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 7
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 8
+      },
+      {
+        "firmware_id": 1,
+        "device_type_id": 9
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 1
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 2
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 3
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 4
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 5
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 6
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 7
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 8
+      },
+      {
+        "firmware_id": 2,
+        "device_type_id": 9
+      }
+    ],
+    "FIRMWARE_UPDATE": [
+      {
+        "firmware_id": 2,
+        "device_id": 1,
+        "update_num": 1,
+        "started_at": "2026-12-05 10:00:00",
+        "completed_at": "2026-12-05 10:05:00",
+        "status": "Successful",
+        "initiated_by": 1
+      },
+      {
+        "firmware_id": 2,
+        "device_id": 2,
+        "update_num": 1,
+        "started_at": "2026-12-06 10:00:00",
+        "completed_at": "2026-12-06 10:03:00",
+        "status": "Failed",
+        "initiated_by": 1
+      },
+      {
+        "firmware_id": 2,
+        "device_id": 4,
+        "update_num": 1,
+        "started_at": "2026-12-22 09:00:00",
+        "completed_at": null,
+        "status": "Pending",
+        "initiated_by": 1
+      },
+      {
+        "firmware_id": 2,
+        "device_id": 8,
+        "update_num": 1,
+        "started_at": "2026-12-06 10:00:00",
+        "completed_at": "2026-12-06 10:04:00",
+        "status": "Successful",
+        "initiated_by": 2
+      },
+      {
+        "firmware_id": 2,
+        "device_id": 15,
+        "update_num": 1,
+        "started_at": "2026-12-07 09:00:00",
+        "completed_at": "2026-12-07 09:05:00",
+        "status": "Successful",
+        "initiated_by": 4
+      }
+    ],
+    "ENERGY_READING": [
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 1,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.975,
+        "power_watts": 975.0,
+        "voltage": 230,
+        "current_ampere": 4.2391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.975,
+        "power_watts": 975.0,
+        "voltage": 230,
+        "current_ampere": 4.2391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 1.125,
+        "power_watts": 1125.0,
+        "voltage": 230,
+        "current_ampere": 4.8913,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 1.125,
+        "power_watts": 1125.0,
+        "voltage": 230,
+        "current_ampere": 4.8913,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 2,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.135,
+        "power_watts": 135.0,
+        "voltage": 230,
+        "current_ampere": 0.587,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.135,
+        "power_watts": 135.0,
+        "voltage": 230,
+        "current_ampere": 0.587,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.063,
+        "power_watts": 63.0,
+        "voltage": 230,
+        "current_ampere": 0.2739,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.063,
+        "power_watts": 63.0,
+        "voltage": 230,
+        "current_ampere": 0.2739,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.081,
+        "power_watts": 81.0,
+        "voltage": 230,
+        "current_ampere": 0.3522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.081,
+        "power_watts": 81.0,
+        "voltage": 230,
+        "current_ampere": 0.3522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.099,
+        "power_watts": 99.0,
+        "voltage": 230,
+        "current_ampere": 0.4304,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 3,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.099,
+        "power_watts": 99.0,
+        "voltage": 230,
+        "current_ampere": 0.4304,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 4,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0495,
+        "power_watts": 49.5,
+        "voltage": 230,
+        "current_ampere": 0.2152,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0495,
+        "power_watts": 49.5,
+        "voltage": 230,
+        "current_ampere": 0.2152,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0605,
+        "power_watts": 60.5,
+        "voltage": 230,
+        "current_ampere": 0.263,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0605,
+        "power_watts": 60.5,
+        "voltage": 230,
+        "current_ampere": 0.263,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0715,
+        "power_watts": 71.5,
+        "voltage": 230,
+        "current_ampere": 0.3109,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0715,
+        "power_watts": 71.5,
+        "voltage": 230,
+        "current_ampere": 0.3109,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0825,
+        "power_watts": 82.5,
+        "voltage": 230,
+        "current_ampere": 0.3587,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 5,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0825,
+        "power_watts": 82.5,
+        "voltage": 230,
+        "current_ampere": 0.3587,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 1.1,
+        "power_watts": 1100.0,
+        "voltage": 230,
+        "current_ampere": 4.7826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 1.1,
+        "power_watts": 1100.0,
+        "voltage": 230,
+        "current_ampere": 4.7826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 6,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0065,
+        "power_watts": 6.5,
+        "voltage": 230,
+        "current_ampere": 0.0283,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0065,
+        "power_watts": 6.5,
+        "voltage": 230,
+        "current_ampere": 0.0283,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0075,
+        "power_watts": 7.5,
+        "voltage": 230,
+        "current_ampere": 0.0326,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0075,
+        "power_watts": 7.5,
+        "voltage": 230,
+        "current_ampere": 0.0326,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0035,
+        "power_watts": 3.5,
+        "voltage": 230,
+        "current_ampere": 0.0152,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0035,
+        "power_watts": 3.5,
+        "voltage": 230,
+        "current_ampere": 0.0152,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0045,
+        "power_watts": 4.5,
+        "voltage": 230,
+        "current_ampere": 0.0196,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 7,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0045,
+        "power_watts": 4.5,
+        "voltage": 230,
+        "current_ampere": 0.0196,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 1.125,
+        "power_watts": 1125.0,
+        "voltage": 230,
+        "current_ampere": 4.8913,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 1.125,
+        "power_watts": 1125.0,
+        "voltage": 230,
+        "current_ampere": 4.8913,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.825,
+        "power_watts": 825.0,
+        "voltage": 230,
+        "current_ampere": 3.587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 8,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.825,
+        "power_watts": 825.0,
+        "voltage": 230,
+        "current_ampere": 3.587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.063,
+        "power_watts": 63.0,
+        "voltage": 230,
+        "current_ampere": 0.2739,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.063,
+        "power_watts": 63.0,
+        "voltage": 230,
+        "current_ampere": 0.2739,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.081,
+        "power_watts": 81.0,
+        "voltage": 230,
+        "current_ampere": 0.3522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.081,
+        "power_watts": 81.0,
+        "voltage": 230,
+        "current_ampere": 0.3522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.099,
+        "power_watts": 99.0,
+        "voltage": 230,
+        "current_ampere": 0.4304,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.099,
+        "power_watts": 99.0,
+        "voltage": 230,
+        "current_ampere": 0.4304,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.117,
+        "power_watts": 117.0,
+        "voltage": 230,
+        "current_ampere": 0.5087,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 9,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.117,
+        "power_watts": 117.0,
+        "voltage": 230,
+        "current_ampere": 0.5087,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 10,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0078,
+        "power_watts": 7.8,
+        "voltage": 230,
+        "current_ampere": 0.0339,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 11,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 2.34,
+        "power_watts": 2340.0,
+        "voltage": 230,
+        "current_ampere": 10.1739,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 2.34,
+        "power_watts": 2340.0,
+        "voltage": 230,
+        "current_ampere": 10.1739,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 2.7,
+        "power_watts": 2700.0,
+        "voltage": 230,
+        "current_ampere": 11.7391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 2.7,
+        "power_watts": 2700.0,
+        "voltage": 230,
+        "current_ampere": 11.7391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 1.26,
+        "power_watts": 1260.0,
+        "voltage": 230,
+        "current_ampere": 5.4783,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 1.26,
+        "power_watts": 1260.0,
+        "voltage": 230,
+        "current_ampere": 5.4783,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 1.62,
+        "power_watts": 1620.0,
+        "voltage": 230,
+        "current_ampere": 7.0435,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 12,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 1.62,
+        "power_watts": 1620.0,
+        "voltage": 230,
+        "current_ampere": 7.0435,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.009,
+        "power_watts": 9.0,
+        "voltage": 230,
+        "current_ampere": 0.0391,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0042,
+        "power_watts": 4.2,
+        "voltage": 230,
+        "current_ampere": 0.0183,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0054,
+        "power_watts": 5.4,
+        "voltage": 230,
+        "current_ampere": 0.0235,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 13,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0066,
+        "power_watts": 6.6,
+        "voltage": 230,
+        "current_ampere": 0.0287,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.525,
+        "power_watts": 525.0,
+        "voltage": 230,
+        "current_ampere": 2.2826,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.675,
+        "power_watts": 675.0,
+        "voltage": 230,
+        "current_ampere": 2.9348,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.825,
+        "power_watts": 825.0,
+        "voltage": 230,
+        "current_ampere": 3.587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.825,
+        "power_watts": 825.0,
+        "voltage": 230,
+        "current_ampere": 3.587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.975,
+        "power_watts": 975.0,
+        "voltage": 230,
+        "current_ampere": 4.2391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 14,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.975,
+        "power_watts": 975.0,
+        "voltage": 230,
+        "current_ampere": 4.2391,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 1.3,
+        "power_watts": 1300.0,
+        "voltage": 230,
+        "current_ampere": 5.6522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 1.3,
+        "power_watts": 1300.0,
+        "voltage": 230,
+        "current_ampere": 5.6522,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 1.5,
+        "power_watts": 1500.0,
+        "voltage": 230,
+        "current_ampere": 6.5217,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 1.5,
+        "power_watts": 1500.0,
+        "voltage": 230,
+        "current_ampere": 6.5217,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.7,
+        "power_watts": 700.0,
+        "voltage": 230,
+        "current_ampere": 3.0435,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.7,
+        "power_watts": 700.0,
+        "voltage": 230,
+        "current_ampere": 3.0435,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.9,
+        "power_watts": 900.0,
+        "voltage": 230,
+        "current_ampere": 3.913,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 17,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.9,
+        "power_watts": 900.0,
+        "voltage": 230,
+        "current_ampere": 3.913,
+        "reading_source": "Device"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-18 08:00:00",
+        "energy_consumed_kwh": 0.0825,
+        "power_watts": 82.5,
+        "voltage": 230,
+        "current_ampere": 0.3587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-18 18:00:00",
+        "energy_consumed_kwh": 0.0825,
+        "power_watts": 82.5,
+        "voltage": 230,
+        "current_ampere": 0.3587,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-19 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-19 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-20 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-20 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-21 08:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      },
+      {
+        "device_id": 18,
+        "reading_timestamp": "2026-12-21 18:00:00",
+        "energy_consumed_kwh": 0.0,
+        "power_watts": 0,
+        "voltage": 230,
+        "current_ampere": 0.0,
+        "reading_source": "Sensor"
+      }
+    ],
+    "ENERGY_USAGE_SESSION": [
+      {
+        "session_id": 1,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0078,
+        "estimated_cost": 0.0117,
+        "device_id": 1
+      },
+      {
+        "session_id": 2,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 1.125,
+        "estimated_cost": 1.6875,
+        "device_id": 2
+      },
+      {
+        "session_id": 3,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.063,
+        "estimated_cost": 0.0945,
+        "device_id": 3
+      },
+      {
+        "session_id": 4,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0054,
+        "estimated_cost": 0.0081,
+        "device_id": 4
+      },
+      {
+        "session_id": 5,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0605,
+        "estimated_cost": 0.0907,
+        "device_id": 5
+      },
+      {
+        "session_id": 7,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0075,
+        "estimated_cost": 0.0112,
+        "device_id": 7
+      },
+      {
+        "session_id": 8,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.525,
+        "estimated_cost": 0.9188,
+        "device_id": 8
+      },
+      {
+        "session_id": 9,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.081,
+        "estimated_cost": 0.1418,
+        "device_id": 9
+      },
+      {
+        "session_id": 10,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0066,
+        "estimated_cost": 0.0115,
+        "device_id": 10
+      },
+      {
+        "session_id": 11,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0078,
+        "estimated_cost": 0.0136,
+        "device_id": 11
+      },
+      {
+        "session_id": 12,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 2.7,
+        "estimated_cost": 4.725,
+        "device_id": 12
+      },
+      {
+        "session_id": 13,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.0042,
+        "estimated_cost": 0.0073,
+        "device_id": 13
+      },
+      {
+        "session_id": 14,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 0.675,
+        "estimated_cost": 1.1813,
+        "device_id": 14
+      },
+      {
+        "session_id": 17,
+        "start_time": "2026-12-19 17:00:00",
+        "end_time": "2026-12-19 18:00:00",
+        "energy_consumed": 1.5,
+        "estimated_cost": 2.625,
+        "device_id": 17
+      }
+    ],
+    "ENERGY_METER": [
+      {
+        "meter_id": 1,
+        "meter_number": "METER-001",
+        "meter_type": "Smart",
+        "installation_date": "2026-10-01",
+        "status": "Active",
+        "home_id": 1
+      },
+      {
+        "meter_id": 2,
+        "meter_number": "METER-002",
+        "meter_type": "Smart",
+        "installation_date": "2026-10-01",
+        "status": "Active",
+        "home_id": 2
+      },
+      {
+        "meter_id": 3,
+        "meter_number": "METER-003",
+        "meter_type": "Smart",
+        "installation_date": "2026-10-01",
+        "status": "Active",
+        "home_id": 3
+      },
+      {
+        "meter_id": 4,
+        "meter_number": "METER-004",
+        "meter_type": "Traditional",
+        "installation_date": "2026-10-01",
+        "status": "Inactive",
+        "home_id": 4
+      }
+    ],
+    "METER_READING": [
+      {
+        "meter_id": 1,
+        "reading_timestamp": "2026-12-18 23:00:00",
+        "total_energy_kwh": 409,
+        "peak_demand_kw": 2.3
+      },
+      {
+        "meter_id": 1,
+        "reading_timestamp": "2026-12-19 23:00:00",
+        "total_energy_kwh": 419,
+        "peak_demand_kw": 2.3
+      },
+      {
+        "meter_id": 1,
+        "reading_timestamp": "2026-12-20 23:00:00",
+        "total_energy_kwh": 430,
+        "peak_demand_kw": 2.3
+      },
+      {
+        "meter_id": 1,
+        "reading_timestamp": "2026-12-21 23:00:00",
+        "total_energy_kwh": 439,
+        "peak_demand_kw": 2.3
+      },
+      {
+        "meter_id": 2,
+        "reading_timestamp": "2026-12-18 23:00:00",
+        "total_energy_kwh": 510,
+        "peak_demand_kw": 2.8
+      },
+      {
+        "meter_id": 2,
+        "reading_timestamp": "2026-12-19 23:00:00",
+        "total_energy_kwh": 521,
+        "peak_demand_kw": 2.8
+      },
+      {
+        "meter_id": 2,
+        "reading_timestamp": "2026-12-20 23:00:00",
+        "total_energy_kwh": 533,
+        "peak_demand_kw": 2.8
+      },
+      {
+        "meter_id": 2,
+        "reading_timestamp": "2026-12-21 23:00:00",
+        "total_energy_kwh": 543,
+        "peak_demand_kw": 2.8
+      },
+      {
+        "meter_id": 3,
+        "reading_timestamp": "2026-12-18 23:00:00",
+        "total_energy_kwh": 611,
+        "peak_demand_kw": 3.3
+      },
+      {
+        "meter_id": 3,
+        "reading_timestamp": "2026-12-19 23:00:00",
+        "total_energy_kwh": 623,
+        "peak_demand_kw": 3.3
+      },
+      {
+        "meter_id": 3,
+        "reading_timestamp": "2026-12-20 23:00:00",
+        "total_energy_kwh": 636,
+        "peak_demand_kw": 3.3
+      },
+      {
+        "meter_id": 3,
+        "reading_timestamp": "2026-12-21 23:00:00",
+        "total_energy_kwh": 647,
+        "peak_demand_kw": 3.3
+      }
+    ],
+    "AUTOMATION_RULE": [
+      {
+        "rule_id": 1,
+        "automation_name": "Evening lights",
+        "description": "Turn on lights at sunset",
+        "condition": "Time = 18:00",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 1,
+        "created_by": 1
+      },
+      {
+        "rule_id": 2,
+        "automation_name": "Reduce peak demand",
+        "description": "Switch off TV at high consumption",
+        "condition": "Home power > 2000 W",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 1,
+        "created_by": 1
+      },
+      {
+        "rule_id": 3,
+        "automation_name": "Cool sea home",
+        "description": "Set AC on in evening",
+        "condition": "Time = 18:00",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 2,
+        "created_by": 2
+      },
+      {
+        "rule_id": 4,
+        "automation_name": "Villa night saver",
+        "description": "Switch plug off late",
+        "condition": "Time = 23:00",
+        "status": "Disabled",
+        "created_at": "2026-11-01",
+        "home_id": 3,
+        "created_by": 4
+      }
+    ],
+    "AUTOMATION_TRIGGER": [
+      {
+        "rule_id": 1,
+        "trigger_id": 1,
+        "trigger_type": "Time",
+        "threshold_value": null,
+        "operator": "=",
+        "trigger_time": "18:00"
+      },
+      {
+        "rule_id": 2,
+        "trigger_id": 1,
+        "trigger_type": "Energy",
+        "threshold_value": 2000,
+        "operator": ">",
+        "trigger_time": null
+      },
+      {
+        "rule_id": 3,
+        "trigger_id": 1,
+        "trigger_type": "Time",
+        "threshold_value": null,
+        "operator": "=",
+        "trigger_time": "18:00"
+      },
+      {
+        "rule_id": 4,
+        "trigger_id": 1,
+        "trigger_type": "Time",
+        "threshold_value": null,
+        "operator": "=",
+        "trigger_time": "23:00"
+      }
+    ],
+    "AUTOMATION_ACTION": [
+      {
+        "rule_id": 1,
+        "action_num": 1,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 1,
+        "device_id": 1
+      },
+      {
+        "rule_id": 1,
+        "action_num": 2,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 2,
+        "device_id": 4
+      },
+      {
+        "rule_id": 2,
+        "action_num": 1,
+        "action_type": "OFF",
+        "action_value": "OFF",
+        "execution_order": 1,
+        "device_id": 5
+      },
+      {
+        "rule_id": 3,
+        "action_num": 1,
+        "action_type": "SET",
+        "action_value": "25",
+        "execution_order": 1,
+        "device_id": 8
+      },
+      {
+        "rule_id": 4,
+        "action_num": 1,
+        "action_type": "OFF",
+        "action_value": "OFF",
+        "execution_order": 1,
+        "device_id": 17
+      }
+    ],
+    "ACTION_TRIGGER": [
+      {
+        "rule_id": 1,
+        "trigger_id": 1,
+        "action_num": 1
+      },
+      {
+        "rule_id": 1,
+        "trigger_id": 1,
+        "action_num": 2
+      },
+      {
+        "rule_id": 2,
+        "trigger_id": 1,
+        "action_num": 1
+      },
+      {
+        "rule_id": 3,
+        "trigger_id": 1,
+        "action_num": 1
+      },
+      {
+        "rule_id": 4,
+        "trigger_id": 1,
+        "action_num": 1
+      }
+    ],
+    "SCENE": [
+      {
+        "scene_id": 1,
+        "scene_name": "Home",
+        "description": "Common evening devices",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 1,
+        "created_by": 1
+      },
+      {
+        "scene_id": 2,
+        "scene_name": "Sleep",
+        "description": "Bedroom night mode",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 1,
+        "created_by": 3
+      },
+      {
+        "scene_id": 3,
+        "scene_name": "Away",
+        "description": "Switch off sea home devices",
+        "status": "Active",
+        "created_at": "2026-11-01",
+        "home_id": 2,
+        "created_by": 2
+      },
+      {
+        "scene_id": 4,
+        "scene_name": "Study",
+        "description": "Light and plug",
+        "status": "Disabled",
+        "created_at": "2026-11-01",
+        "home_id": 3,
+        "created_by": 4
+      }
+    ],
+    "SCENE_ACTION": [
+      {
+        "scene_id": 1,
+        "scene_action_id": 1,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 1,
+        "device_id": 1
+      },
+      {
+        "scene_id": 1,
+        "scene_action_id": 2,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 2,
+        "device_id": 5
+      },
+      {
+        "scene_id": 2,
+        "scene_action_id": 1,
+        "action_type": "OFF",
+        "action_value": "OFF",
+        "execution_order": 1,
+        "device_id": 4
+      },
+      {
+        "scene_id": 3,
+        "scene_action_id": 1,
+        "action_type": "OFF",
+        "action_value": "OFF",
+        "execution_order": 1,
+        "device_id": 8
+      },
+      {
+        "scene_id": 3,
+        "scene_action_id": 2,
+        "action_type": "OFF",
+        "action_value": "OFF",
+        "execution_order": 2,
+        "device_id": 10
+      },
+      {
+        "scene_id": 4,
+        "scene_action_id": 1,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 1,
+        "device_id": 13
+      },
+      {
+        "scene_id": 4,
+        "scene_action_id": 2,
+        "action_type": "ON",
+        "action_value": "ON",
+        "execution_order": 2,
+        "device_id": 17
+      }
+    ],
+    "SCHEDULE": [
+      {
+        "schedule_id": 1,
+        "schedule_name": "Daily evening",
+        "start_time": "18:00",
+        "end_time": "18:05",
+        "recurrence_type": "Daily",
+        "status": "Active",
+        "home_id": 1,
+        "created_by": 1
+      },
+      {
+        "schedule_id": 2,
+        "schedule_name": "Weekend sleep",
+        "start_time": "22:00",
+        "end_time": "22:05",
+        "recurrence_type": "Weekly",
+        "status": "Active",
+        "home_id": 1,
+        "created_by": 3
+      },
+      {
+        "schedule_id": 3,
+        "schedule_name": "Weekday away",
+        "start_time": "08:00",
+        "end_time": "08:05",
+        "recurrence_type": "Weekly",
+        "status": "Active",
+        "home_id": 2,
+        "created_by": 2
+      },
+      {
+        "schedule_id": 4,
+        "schedule_name": "Study evenings",
+        "start_time": "19:00",
+        "end_time": "19:05",
+        "recurrence_type": "Weekly",
+        "status": "Disabled",
+        "home_id": 3,
+        "created_by": 4
+      }
+    ],
+    "SCHEDULE_SCENE": [
+      {
+        "schedule_id": 1,
+        "scene_id": 1
+      },
+      {
+        "schedule_id": 2,
+        "scene_id": 2
+      },
+      {
+        "schedule_id": 3,
+        "scene_id": 3
+      },
+      {
+        "schedule_id": 4,
+        "scene_id": 4
+      }
+    ],
+    "SCHEDULE_DAY": [
+      {
+        "schedule_id": 1,
+        "day_of_week": "Monday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Tuesday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Wednesday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Thursday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Friday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Saturday"
+      },
+      {
+        "schedule_id": 1,
+        "day_of_week": "Sunday"
+      },
+      {
+        "schedule_id": 2,
+        "day_of_week": "Friday"
+      },
+      {
+        "schedule_id": 2,
+        "day_of_week": "Saturday"
+      },
+      {
+        "schedule_id": 3,
+        "day_of_week": "Sunday"
+      },
+      {
+        "schedule_id": 3,
+        "day_of_week": "Monday"
+      },
+      {
+        "schedule_id": 3,
+        "day_of_week": "Tuesday"
+      },
+      {
+        "schedule_id": 3,
+        "day_of_week": "Wednesday"
+      },
+      {
+        "schedule_id": 3,
+        "day_of_week": "Thursday"
+      },
+      {
+        "schedule_id": 4,
+        "day_of_week": "Monday"
+      },
+      {
+        "schedule_id": 4,
+        "day_of_week": "Wednesday"
+      }
+    ],
+    "ALERT_THRESHOLD": [
+      {
+        "threshold_id": 1,
+        "threshold_type": "Instant",
+        "threshold_value": 600,
+        "unit": "W",
+        "status": "Active",
+        "home_id": 1
+      },
+      {
+        "threshold_id": 2,
+        "threshold_type": "Daily",
+        "threshold_value": 9,
+        "unit": "kWh",
+        "status": "Active",
+        "home_id": 1
+      },
+      {
+        "threshold_id": 3,
+        "threshold_type": "Instant",
+        "threshold_value": 700,
+        "unit": "W",
+        "status": "Active",
+        "home_id": 2
+      },
+      {
+        "threshold_id": 4,
+        "threshold_type": "Instant",
+        "threshold_value": 50,
+        "unit": "W",
+        "status": "Active",
+        "home_id": 3
+      },
+      {
+        "threshold_id": 5,
+        "threshold_type": "Monthly",
+        "threshold_value": 500,
+        "unit": "kWh",
+        "status": "Disabled",
+        "home_id": 3
+      }
+    ],
+    "DEVICE_THRESHOLD": [
+      {
+        "device_id": 2,
+        "threshold_id": 1
+      },
+      {
+        "device_id": 8,
+        "threshold_id": 3
+      },
+      {
+        "device_id": 12,
+        "threshold_id": 3
+      },
+      {
+        "device_id": 18,
+        "threshold_id": 4
+      },
+      {
+        "device_id": 14,
+        "threshold_id": 5
+      }
+    ],
+    "ALERT": [
+      {
+        "alert_id": 1,
+        "alert_type": "High Consumption",
+        "message": "AC above instant threshold",
+        "generated_at": "2026-12-19 18:00:00",
+        "severity": "High",
+        "status": "Read",
+        "threshold_id": 1,
+        "device_id": 2
+      },
+      {
+        "alert_id": 2,
+        "alert_type": "High Consumption",
+        "message": "Daily home consumption above threshold",
+        "generated_at": "2026-12-20 23:00:00",
+        "severity": "Medium",
+        "status": "New",
+        "threshold_id": 2,
+        "device_id": null
+      },
+      {
+        "alert_id": 3,
+        "alert_type": "High Consumption",
+        "message": "Charger above threshold",
+        "generated_at": "2026-12-20 18:00:00",
+        "severity": "High",
+        "status": "New",
+        "threshold_id": 3,
+        "device_id": 12
+      },
+      {
+        "alert_id": 4,
+        "alert_type": "Device Failure",
+        "message": "TV device reporting failure",
+        "generated_at": "2026-12-19 10:00:00",
+        "severity": "Critical",
+        "status": "New",
+        "threshold_id": 4,
+        "device_id": 18
+      },
+      {
+        "alert_id": 5,
+        "alert_type": "High Consumption",
+        "message": "AC above instant threshold",
+        "generated_at": "2026-12-18 18:00:00",
+        "severity": "Medium",
+        "status": "Resolved",
+        "threshold_id": 1,
+        "device_id": 2
+      }
+    ],
+    "NOTIFICATION": [
+      {
+        "notification_id": 1,
+        "notification_type": "App",
+        "sent_at": "2026-12-19 18:01:00",
+        "read_at": "2026-12-19 18:05:00",
+        "status": "Read",
+        "alert_id": 1,
+        "user_id": 1
+      },
+      {
+        "notification_id": 2,
+        "notification_type": "Email",
+        "sent_at": "2026-12-20 23:01:00",
+        "read_at": null,
+        "status": "Sent",
+        "alert_id": 2,
+        "user_id": 1
+      },
+      {
+        "notification_id": 3,
+        "notification_type": "App",
+        "sent_at": "2026-12-20 18:01:00",
+        "read_at": null,
+        "status": "Sent",
+        "alert_id": 3,
+        "user_id": 2
+      },
+      {
+        "notification_id": 4,
+        "notification_type": "SMS",
+        "sent_at": "2026-12-19 10:01:00",
+        "read_at": null,
+        "status": "Failed",
+        "alert_id": 4,
+        "user_id": 4
+      },
+      {
+        "notification_id": 5,
+        "notification_type": "App",
+        "sent_at": "2026-12-19 10:02:00",
+        "read_at": null,
+        "status": "Sent",
+        "alert_id": 4,
+        "user_id": 4
+      },
+      {
+        "notification_id": 6,
+        "notification_type": "App",
+        "sent_at": "2026-12-18 18:01:00",
+        "read_at": "2026-12-18 18:10:00",
+        "status": "Read",
+        "alert_id": 5,
+        "user_id": 3
+      }
+    ],
+    "SYSTEM_EVENT": [
+      {
+        "event_id": 1,
+        "event_type": "Login",
+        "event_time": "2026-12-20 09:00:00",
+        "description": "Successful owner login",
+        "severity": "Low",
+        "status": "Resolved",
+        "home_id": 1,
+        "device_id": null
+      },
+      {
+        "event_id": 2,
+        "event_type": "Device Failure",
+        "event_time": "2026-12-19 10:00:00",
+        "description": "TV stopped responding",
+        "severity": "High",
+        "status": "Open",
+        "home_id": 3,
+        "device_id": 18
+      },
+      {
+        "event_id": 3,
+        "event_type": "Security",
+        "event_time": "2026-12-21 09:00:00",
+        "description": "Rejected expired session",
+        "severity": "Medium",
+        "status": "Resolved",
+        "home_id": 3,
+        "device_id": null
+      },
+      {
+        "event_id": 4,
+        "event_type": "Device Failure",
+        "event_time": "2026-12-20 08:00:00",
+        "description": "Bedroom light disconnected",
+        "severity": "Medium",
+        "status": "Open",
+        "home_id": 1,
+        "device_id": 4
+      }
+    ],
+    "UTILITY_PROVIDER": [
+      {
+        "provider_id": 1,
+        "provider_name": "Demo Cairo Power",
+        "phone": "0000000001",
+        "website": "https://example.test/cairo",
+        "address": "Cairo demo office"
+      },
+      {
+        "provider_id": 2,
+        "provider_name": "Demo Delta Energy",
+        "phone": "0000000002",
+        "website": "https://example.test/delta",
+        "address": "Delta demo office"
+      }
+    ],
+    "UTILITY_ACCOUNT": [
+      {
+        "utility_account_id": 1,
+        "account_number": "ACC-1001",
+        "contract_start": "2026-10-01",
+        "contract_end": null,
+        "status": "Active",
+        "provider_id": 1,
+        "home_id": 1
+      },
+      {
+        "utility_account_id": 2,
+        "account_number": "ACC-1002",
+        "contract_start": "2026-10-01",
+        "contract_end": null,
+        "status": "Active",
+        "provider_id": 2,
+        "home_id": 2
+      },
+      {
+        "utility_account_id": 3,
+        "account_number": "ACC-1003",
+        "contract_start": "2026-11-01",
+        "contract_end": null,
+        "status": "Active",
+        "provider_id": 2,
+        "home_id": 3
+      },
+      {
+        "utility_account_id": 4,
+        "account_number": "ACC-1004",
+        "contract_start": "2026-11-01",
+        "contract_end": "2026-12-10",
+        "status": "Inactive",
+        "provider_id": 1,
+        "home_id": 4
+      }
+    ],
+    "BILL_PLAN": [
+      {
+        "bill_plan_id": 1,
+        "bill_plan_name": "Cairo Basic",
+        "description": "Demo flat tariff",
+        "effective_from": "2026-10-01",
+        "effective_until": null,
+        "billing_cycle": "Monthly",
+        "provider_id": 1
+      },
+      {
+        "bill_plan_id": 2,
+        "bill_plan_name": "Delta Basic",
+        "description": "Demo flat tariff",
+        "effective_from": "2026-10-01",
+        "effective_until": null,
+        "billing_cycle": "Monthly",
+        "provider_id": 2
+      },
+      {
+        "bill_plan_id": 3,
+        "bill_plan_name": "Delta Time of Use",
+        "description": "Demo peak and off peak tariff",
+        "effective_from": "2026-10-01",
+        "effective_until": null,
+        "billing_cycle": "Monthly",
+        "provider_id": 2
+      }
+    ],
+    "BILL_RATE": [
+      {
+        "rate_id": 1,
+        "rate_type": "Fixed",
+        "price_per_kwh": 1.5,
+        "minimum_usage": 0,
+        "maximum_usage": null,
+        "start_time": null,
+        "end_time": null,
+        "bill_plan_id": 1
+      },
+      {
+        "rate_id": 2,
+        "rate_type": "Fixed",
+        "price_per_kwh": 1.75,
+        "minimum_usage": 0,
+        "maximum_usage": null,
+        "start_time": null,
+        "end_time": null,
+        "bill_plan_id": 2
+      },
+      {
+        "rate_id": 3,
+        "rate_type": "Peak",
+        "price_per_kwh": 2.5,
+        "minimum_usage": 0,
+        "maximum_usage": null,
+        "start_time": "17:00",
+        "end_time": "23:00",
+        "bill_plan_id": 3
+      },
+      {
+        "rate_id": 4,
+        "rate_type": "Off-Peak",
+        "price_per_kwh": 1.25,
+        "minimum_usage": 0,
+        "maximum_usage": null,
+        "start_time": "23:00",
+        "end_time": "17:00",
+        "bill_plan_id": 3
+      }
+    ],
+    "BILLING_PERIOD": [
+      {
+        "utility_account_id": 1,
+        "period_id": 1,
+        "start_date": "2026-10-01",
+        "end_date": "2026-10-31",
+        "total_consumption": 120
+      },
+      {
+        "utility_account_id": 1,
+        "period_id": 2,
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30",
+        "total_consumption": 180
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 1,
+        "start_date": "2026-10-01",
+        "end_date": "2026-10-31",
+        "total_consumption": 160
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 2,
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30",
+        "total_consumption": 200
+      },
+      {
+        "utility_account_id": 3,
+        "period_id": 1,
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30",
+        "total_consumption": 100
+      },
+      {
+        "utility_account_id": 3,
+        "period_id": 2,
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-31",
+        "total_consumption": null
+      },
+      {
+        "utility_account_id": 4,
+        "period_id": 1,
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30",
+        "total_consumption": 50
+      }
+    ],
+    "ENERGY_BILL": [
+      {
+        "utility_account_id": 1,
+        "period_id": 1,
+        "energy_cost": 180,
+        "tax_amount": 18,
+        "fixed_charge": 10,
+        "due_date": "2026-11-15",
+        "status": "Paid",
+        "bill_plan_id": 1
+      },
+      {
+        "utility_account_id": 1,
+        "period_id": 2,
+        "energy_cost": 270,
+        "tax_amount": 27,
+        "fixed_charge": 10,
+        "due_date": "2026-12-15",
+        "status": "Unpaid",
+        "bill_plan_id": 1
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 1,
+        "energy_cost": 280,
+        "tax_amount": 28,
+        "fixed_charge": 12,
+        "due_date": "2026-11-15",
+        "status": "Paid",
+        "bill_plan_id": 2
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 2,
+        "energy_cost": 350,
+        "tax_amount": 35,
+        "fixed_charge": 12,
+        "due_date": "2026-12-15",
+        "status": "Unpaid",
+        "bill_plan_id": 2
+      },
+      {
+        "utility_account_id": 3,
+        "period_id": 1,
+        "energy_cost": 175,
+        "tax_amount": 17.5,
+        "fixed_charge": 12,
+        "due_date": "2026-12-15",
+        "status": "Paid",
+        "bill_plan_id": 2
+      },
+      {
+        "utility_account_id": 4,
+        "period_id": 1,
+        "energy_cost": 75,
+        "tax_amount": 7.5,
+        "fixed_charge": 10,
+        "due_date": "2026-12-15",
+        "status": "Unpaid",
+        "bill_plan_id": 1
+      }
+    ],
+    "PAYMENT": [
+      {
+        "utility_account_id": 1,
+        "period_id": 1,
+        "payment_id": 1,
+        "payment_date": "2026-11-10",
+        "amount": 208,
+        "payment_method": "Card",
+        "transaction_reference": "TX-001",
+        "status": "Successful"
+      },
+      {
+        "utility_account_id": 1,
+        "period_id": 2,
+        "payment_id": 1,
+        "payment_date": "2026-12-10",
+        "amount": 100,
+        "payment_method": "Cash",
+        "transaction_reference": "TX-002",
+        "status": "Successful"
+      },
+      {
+        "utility_account_id": 1,
+        "period_id": 2,
+        "payment_id": 2,
+        "payment_date": "2026-12-11",
+        "amount": 50,
+        "payment_method": "Card",
+        "transaction_reference": "TX-003",
+        "status": "Failed"
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 1,
+        "payment_id": 1,
+        "payment_date": "2026-11-10",
+        "amount": 200,
+        "payment_method": "Bank",
+        "transaction_reference": "TX-004",
+        "status": "Successful"
+      },
+      {
+        "utility_account_id": 2,
+        "period_id": 1,
+        "payment_id": 2,
+        "payment_date": "2026-11-12",
+        "amount": 120,
+        "payment_method": "Card",
+        "transaction_reference": "TX-005",
+        "status": "Successful"
+      },
+      {
+        "utility_account_id": 3,
+        "period_id": 1,
+        "payment_id": 1,
+        "payment_date": "2026-12-12",
+        "amount": 204.5,
+        "payment_method": "Card",
+        "transaction_reference": "TX-006",
+        "status": "Successful"
+      }
+    ],
+    "ENERGY_SOURCE": [
+      {
+        "source_id": 1,
+        "source_type": "Solar",
+        "capacity_kwp": 5,
+        "azimuth_angle": 180,
+        "tilt_angle": 25,
+        "installation_date": "2026-11-01",
+        "status": "Active",
+        "home_id": 3
+      },
+      {
+        "source_id": 2,
+        "source_type": "Solar",
+        "capacity_kwp": 3,
+        "azimuth_angle": 180,
+        "tilt_angle": 25,
+        "installation_date": "2026-11-01",
+        "status": "Active",
+        "home_id": 2
+      },
+      {
+        "source_id": 3,
+        "source_type": "Solar",
+        "capacity_kwp": 2,
+        "azimuth_angle": 160,
+        "tilt_angle": 20,
+        "installation_date": "2026-11-01",
+        "status": "Inactive",
+        "home_id": 3
+      }
+    ],
+    "INVERTER": [
+      {
+        "inverter_id": 1,
+        "rated_ac_output_kw": 5,
+        "efficiency_rating": 96,
+        "grid_tied_status": "Hybrid",
+        "current_mode": "Self-Consumption",
+        "device_id": 15
+      },
+      {
+        "inverter_id": 2,
+        "rated_ac_output_kw": 5,
+        "efficiency_rating": 95,
+        "grid_tied_status": "Hybrid",
+        "current_mode": "Charging Battery",
+        "device_id": 19
+      }
+    ],
+    "STORAGE_UNIT": [
+      {
+        "storage_id": 1,
+        "usable_capacity_kwh": 5,
+        "max_charge_rate_kw": 2.5,
+        "max_discharge_rate_kw": 2.5,
+        "current_soc_percentage": 72,
+        "health_status": "Good",
+        "device_id": 16,
+        "inverter_id": 1
+      },
+      {
+        "storage_id": 2,
+        "usable_capacity_kwh": 5,
+        "max_charge_rate_kw": 2.5,
+        "max_discharge_rate_kw": 2.5,
+        "current_soc_percentage": 55,
+        "health_status": "Good",
+        "device_id": 20,
+        "inverter_id": 2
+      }
+    ],
+    "DER_TELEMETRY": [
+      {
+        "inverter_id": 1,
+        "timestamp": "2026-12-19 12:00:00",
+        "energy_generated_kwh": 2.4,
+        "energy_stored_kwh": 0.8,
+        "energy_discharged_kwh": 0,
+        "grid_feed_in_kwh": 0.4,
+        "source_id": 1,
+        "storage_id": 1
+      },
+      {
+        "inverter_id": 1,
+        "timestamp": "2026-12-19 18:00:00",
+        "energy_generated_kwh": 0.1,
+        "energy_stored_kwh": 0,
+        "energy_discharged_kwh": 0.5,
+        "grid_feed_in_kwh": 0,
+        "source_id": 1,
+        "storage_id": 1
+      },
+      {
+        "inverter_id": 1,
+        "timestamp": "2026-12-20 12:00:00",
+        "energy_generated_kwh": 2.6,
+        "energy_stored_kwh": 1,
+        "energy_discharged_kwh": 0,
+        "grid_feed_in_kwh": 0.5,
+        "source_id": 1,
+        "storage_id": 1
+      },
+      {
+        "inverter_id": 1,
+        "timestamp": "2026-12-20 18:00:00",
+        "energy_generated_kwh": 0,
+        "energy_stored_kwh": 0,
+        "energy_discharged_kwh": 0.7,
+        "grid_feed_in_kwh": 0,
+        "source_id": null,
+        "storage_id": 1
+      },
+      {
+        "inverter_id": 2,
+        "timestamp": "2026-12-19 12:00:00",
+        "energy_generated_kwh": 1.6,
+        "energy_stored_kwh": 0.8,
+        "energy_discharged_kwh": 0,
+        "grid_feed_in_kwh": 0.2,
+        "source_id": 2,
+        "storage_id": 2
+      },
+      {
+        "inverter_id": 2,
+        "timestamp": "2026-12-20 12:00:00",
+        "energy_generated_kwh": 1.8,
+        "energy_stored_kwh": 1.1,
+        "energy_discharged_kwh": 0,
+        "grid_feed_in_kwh": 0.1,
+        "source_id": 2,
+        "storage_id": 2
+      }
+    ],
+    "SOURCE_STORAGE": [
+      {
+        "source_id": 1,
+        "storage_id": 1
+      },
+      {
+        "source_id": 2,
+        "storage_id": 2
+      },
+      {
+        "source_id": 3,
+        "storage_id": 1
+      }
+    ],
+    "INVERTER_SOURCE": [
+      {
+        "source_id": 1,
+        "inverter_id": 1
+      },
+      {
+        "source_id": 2,
+        "inverter_id": 2
+      },
+      {
+        "source_id": 3,
+        "inverter_id": 1
+      }
+    ]
+  }
+}

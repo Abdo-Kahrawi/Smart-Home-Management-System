@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHEMS database queries</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:860px;margin:auto;padding:24px;background:#f5f8f7;color:#15302a}
+button{display:block;width:100%;text-align:left;padding:10px;margin:4px 0;border:1px solid #bfd0ca;background:#fff;color:inherit;cursor:pointer}
+pre{white-space:pre-wrap;background:#15302a;color:#e8f2ee;padding:12px}
+#out{overflow-x:auto}td,th{border:1px solid #bfd0ca;padding:6px 12px;background:#fff;text-align:left}table{border-collapse:collapse}
+</style>
+<a href="/">Back to the dashboard</a><h1>Database queries</h1><p>Choose one of the 36 relational algebra queries to run on PostgreSQL.</p>
+<div id="list"></div><pre id="sql">No query selected</pre><div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+async function get(url){const r=await fetch(url);const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+get('/api/queries').then(qs=>qs.forEach((q,i)=>{const b=el('button',q.title+' (expected '+q.expectedRows+' rows)');b.onclick=async()=>{
+  $('sql').textContent=q.sql;$('out').textContent='Running';
+  try{const rows=await get('/api/queries/'+i);
+    const summary=el('p','Rows returned: '+rows.length+' · Expected for sample data: '+q.expectedRows);
+    if(!rows.length){$('out').replaceChildren(summary);return}
+    const t=el('table','');const h=t.insertRow();Object.keys(rows[0]).forEach(k=>h.append(el('th',k)));
+    rows.forEach(r=>{const tr=t.insertRow();Object.values(r).forEach(v=>tr.append(el('td',v??'NULL')))});
+    $('out').replaceChildren(summary,t);
+  }catch(e){$('out').textContent='Query failed: '+e.message+'. Check that PostgreSQL is running and .env is correct.'}
+};$('list').append(b)})).catch(()=>$('list').textContent='Start the server with npm start, then open this page from it.');
+</script></html>
