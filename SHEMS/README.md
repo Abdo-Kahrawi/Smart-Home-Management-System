@@ -18,7 +18,7 @@ Prerequisites: Node.js 22.12+ or 24.x, PostgreSQL 18, and pgAdmin.
 
 ### 1. Database
 
-If you already created and seeded the `shems` database using the five PostgreSQL files, keep it and skip database creation and seeding. To initialize a fresh database, follow [database/README.md](database/README.md) and run the scripts in order inside `shems`.
+If you already created and seeded the `shems` database using the five PostgreSQL files, keep it and skip database creation and seeding. Exception: if its `energy_usage_session` table still has a `session_id` column, it was created before that table's key became `(device_id, start_time)`. Create a fresh `shems` database and run the scripts again. To initialize a fresh database, follow [database/README.md](database/README.md) and run the scripts in order inside `shems`.
 
 ### 2. Configure connection
 

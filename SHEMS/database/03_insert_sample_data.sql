@@ -542,21 +542,21 @@ INSERT INTO public.energy_reading (device_id, reading_timestamp, energy_consumed
     (18, '2026-12-21 18:00:00', 0.0, 0, 230, 0.0, 'Sensor');
 
 -- 25. ENERGY_USAGE_SESSION: 14 rows
-INSERT INTO public.energy_usage_session (session_id, start_time, end_time, energy_consumed, estimated_cost, device_id) VALUES
-    (1, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0117, 1),
-    (2, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.125, 1.6875, 2),
-    (3, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.063, 0.0945, 3),
-    (4, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0054, 0.0081, 4),
-    (5, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0605, 0.0907, 5),
-    (7, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0075, 0.0112, 7),
-    (8, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.525, 0.9188, 8),
-    (9, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.081, 0.1418, 9),
-    (10, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0066, 0.0115, 10),
-    (11, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0136, 11),
-    (12, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 2.7, 4.725, 12),
-    (13, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0042, 0.0073, 13),
-    (14, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.675, 1.1813, 14),
-    (17, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.5, 2.625, 17);
+INSERT INTO public.energy_usage_session (device_id, start_time, end_time, energy_consumed, estimated_cost) VALUES
+    (1, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0117),
+    (2, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.125, 1.6875),
+    (3, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.063, 0.0945),
+    (4, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0054, 0.0081),
+    (5, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0605, 0.0907),
+    (7, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0075, 0.0112),
+    (8, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.525, 0.9188),
+    (9, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.081, 0.1418),
+    (10, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0066, 0.0115),
+    (11, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0078, 0.0136),
+    (12, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 2.7, 4.725),
+    (13, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.0042, 0.0073),
+    (14, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 0.675, 1.1813),
+    (17, '2026-12-19 17:00:00', '2026-12-19 18:00:00', 1.5, 2.625);
 
 -- 26. ENERGY_METER: 4 rows
 INSERT INTO public.energy_meter (meter_id, meter_number, meter_type, installation_date, status, home_id) VALUES
@@ -790,7 +790,7 @@ INSERT INTO public.inverter_source (source_id, inverter_id) VALUES
     (2, 2),
     (3, 1);
 
--- Synchronize all 29 identity sequences after explicit sample IDs.
+-- Synchronize all 28 identity sequences after explicit sample IDs.
 ALTER TABLE public.app_user ALTER COLUMN user_id RESTART WITH 9;
 ALTER TABLE public.role ALTER COLUMN role_id RESTART WITH 5;
 ALTER TABLE public.permission ALTER COLUMN permission_id RESTART WITH 8;
@@ -804,7 +804,6 @@ ALTER TABLE public.device ALTER COLUMN device_id RESTART WITH 21;
 ALTER TABLE public.device_maintenance ALTER COLUMN maintenance_id RESTART WITH 5;
 ALTER TABLE public.firmware ALTER COLUMN firmware_id RESTART WITH 3;
 ALTER TABLE public.audit_log ALTER COLUMN log_id RESTART WITH 7;
-ALTER TABLE public.energy_usage_session ALTER COLUMN session_id RESTART WITH 18;
 ALTER TABLE public.energy_meter ALTER COLUMN meter_id RESTART WITH 5;
 ALTER TABLE public.automation_rule ALTER COLUMN rule_id RESTART WITH 5;
 ALTER TABLE public.scene ALTER COLUMN scene_id RESTART WITH 5;

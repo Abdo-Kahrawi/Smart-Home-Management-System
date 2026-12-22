@@ -16,7 +16,9 @@ The merged source was verified in an isolated local test environment, not agains
 | Express + node-postgres (pg), TCP socket to test database | 36/36 endpoints returned expected row counts |
 | HTTP requests for dashboard and database query page | PASS |
 
-The isolated integration run used PGlite 0.6.3 (PostgreSQL 19.0 WASM) through its TCP socket adapter, with the default test database name substituted only in the test's in-memory copy of SQL guard expressions. The delivered PostgreSQL 18 scripts remain unchanged and target `shems`.
+The table above records the original run, before `energy_usage_session` changed its key from `session_id` to `(device_id, start_time)`. That change leaves 323 columns. The updated scripts 02 to 06 were rerun in order on an empty PostgreSQL 18.6 database: 17/17 final checks PASS, and the output of all 36 queries was identical to the output before the change.
+
+The isolated integration run used PGlite 0.6.3 (PostgreSQL 19.0 WASM) through its TCP socket adapter, with the default test database name substituted only in the test's in-memory copy of SQL guard expressions. The PostgreSQL 18 scripts target `shems`.
 
 There was a non-blocking Vite future-config-loader warning from the original Vite configuration. No browser interaction or full dashboard CRUD integration was tested; the dashboard is still a local demo. Running with the author's actual PostgreSQL 18 server requires the correct local .env configuration.
 

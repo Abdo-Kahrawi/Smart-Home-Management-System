@@ -203,7 +203,7 @@ JOIN meter_totals AS t ON m.meter_id = t.meter_id;
 -- Expected rows: 14
 -- Stored demo sessions, not invoices.
 SELECT d.device_id, d.device_name,
-       COUNT(s.session_id) AS session_count,
+       COUNT(s.start_time) AS session_count,
        SUM(s.energy_consumed) AS usage_kwh,
        SUM(s.estimated_cost) AS estimated_total_cost,
        AVG(s.energy_consumed) AS avg_session_kwh
@@ -638,7 +638,7 @@ q15 AS (
 ),
 q16 AS (
     SELECT d.device_id, d.device_name,
-           COUNT(s.session_id) AS session_count,
+           COUNT(s.start_time) AS session_count,
            SUM(s.energy_consumed) AS usage_kwh,
            SUM(s.estimated_cost) AS estimated_total_cost,
            AVG(s.energy_consumed) AS avg_session_kwh

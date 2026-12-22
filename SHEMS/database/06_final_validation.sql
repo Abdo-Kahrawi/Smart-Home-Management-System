@@ -151,12 +151,11 @@ expected_columns(table_name, column_name, ordinal, data_type, not_null, is_ident
     ('energy_reading', 'voltage', 5, 'numeric(20,6)', TRUE, FALSE),
     ('energy_reading', 'current_ampere', 6, 'numeric(20,6)', TRUE, FALSE),
     ('energy_reading', 'reading_source', 7, 'text', TRUE, FALSE),
-    ('energy_usage_session', 'session_id', 1, 'integer', TRUE, TRUE),
+    ('energy_usage_session', 'device_id', 1, 'integer', TRUE, FALSE),
     ('energy_usage_session', 'start_time', 2, 'timestamp with time zone', TRUE, FALSE),
     ('energy_usage_session', 'end_time', 3, 'timestamp with time zone', FALSE, FALSE),
     ('energy_usage_session', 'energy_consumed', 4, 'numeric(20,6)', TRUE, FALSE),
     ('energy_usage_session', 'estimated_cost', 5, 'numeric(20,6)', TRUE, FALSE),
-    ('energy_usage_session', 'device_id', 6, 'integer', TRUE, FALSE),
     ('energy_meter', 'meter_id', 1, 'integer', TRUE, TRUE),
     ('energy_meter', 'meter_number', 2, 'character varying(100)', TRUE, FALSE),
     ('energy_meter', 'meter_type', 3, 'text', TRUE, FALSE),
@@ -394,7 +393,7 @@ expected_keys(table_name, key_kind, key_columns, reference_table, reference_colu
     ('audit_log', 'f', ARRAY['actor_id']::text[], 'app_user', ARRAY['user_id']::text[]),
     ('energy_reading', 'p', ARRAY['device_id', 'reading_timestamp']::text[], NULL::text, ARRAY[]::text[]),
     ('energy_reading', 'f', ARRAY['device_id']::text[], 'device', ARRAY['device_id']::text[]),
-    ('energy_usage_session', 'p', ARRAY['session_id']::text[], NULL::text, ARRAY[]::text[]),
+    ('energy_usage_session', 'p', ARRAY['device_id', 'start_time']::text[], NULL::text, ARRAY[]::text[]),
     ('energy_usage_session', 'f', ARRAY['device_id']::text[], 'device', ARRAY['device_id']::text[]),
     ('energy_meter', 'p', ARRAY['meter_id']::text[], NULL::text, ARRAY[]::text[]),
     ('energy_meter', 'u', ARRAY['meter_number']::text[], NULL::text, ARRAY[]::text[]),
@@ -720,7 +719,7 @@ fixture_energy_reading AS (
 
 fixture_energy_usage_session AS (
     SELECT * FROM jsonb_populate_recordset(NULL::public.energy_usage_session,
-        $fixture$[{"session_id":1,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0078,"estimated_cost":0.0117,"device_id":1},{"session_id":2,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":1.125,"estimated_cost":1.6875,"device_id":2},{"session_id":3,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.063,"estimated_cost":0.0945,"device_id":3},{"session_id":4,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0054,"estimated_cost":0.0081,"device_id":4},{"session_id":5,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0605,"estimated_cost":0.0907,"device_id":5},{"session_id":7,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0075,"estimated_cost":0.0112,"device_id":7},{"session_id":8,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.525,"estimated_cost":0.9188,"device_id":8},{"session_id":9,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.081,"estimated_cost":0.1418,"device_id":9},{"session_id":10,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0066,"estimated_cost":0.0115,"device_id":10},{"session_id":11,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0078,"estimated_cost":0.0136,"device_id":11},{"session_id":12,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":2.7,"estimated_cost":4.725,"device_id":12},{"session_id":13,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0042,"estimated_cost":0.0073,"device_id":13},{"session_id":14,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.675,"estimated_cost":1.1813,"device_id":14},{"session_id":17,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":1.5,"estimated_cost":2.625,"device_id":17}]$fixture$::jsonb)
+        $fixture$[{"device_id":1,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0078,"estimated_cost":0.0117},{"device_id":2,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":1.125,"estimated_cost":1.6875},{"device_id":3,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.063,"estimated_cost":0.0945},{"device_id":4,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0054,"estimated_cost":0.0081},{"device_id":5,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0605,"estimated_cost":0.0907},{"device_id":7,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0075,"estimated_cost":0.0112},{"device_id":8,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.525,"estimated_cost":0.9188},{"device_id":9,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.081,"estimated_cost":0.1418},{"device_id":10,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0066,"estimated_cost":0.0115},{"device_id":11,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0078,"estimated_cost":0.0136},{"device_id":12,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":2.7,"estimated_cost":4.725},{"device_id":13,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.0042,"estimated_cost":0.0073},{"device_id":14,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":0.675,"estimated_cost":1.1813},{"device_id":17,"start_time":"2026-12-19 17:00:00","end_time":"2026-12-19 18:00:00","energy_consumed":1.5,"estimated_cost":2.625}]$fixture$::jsonb)
 ),
 
 fixture_energy_meter AS (
@@ -1616,7 +1615,7 @@ q15 AS (
 
 q16 AS (
     SELECT d.device_id, d.device_name,
-           COUNT(s.session_id) AS session_count,
+           COUNT(s.start_time) AS session_count,
            SUM(s.energy_consumed) AS usage_kwh,
            SUM(s.estimated_cost) AS estimated_total_cost,
            AVG(s.energy_consumed) AS avg_session_kwh
@@ -2046,13 +2045,13 @@ tests AS (
     UNION ALL
     SELECT 2 AS test_no, 'Base tables' AS test_name, 54::bigint AS expected, ((SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
-    SELECT 3 AS test_no, 'Columns' AS test_name, 324::bigint AS expected, ((SELECT count(*) FROM information_schema.columns WHERE table_schema='public'))::bigint AS actual, (NULL::text)::text AS details
+    SELECT 3 AS test_no, 'Columns' AS test_name, 323::bigint AS expected, ((SELECT count(*) FROM information_schema.columns WHERE table_schema='public'))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
-    SELECT 4 AS test_no, 'Matching column definitions' AS test_name, 324::bigint AS expected, ((SELECT count(*) FROM column_matches WHERE matches))::bigint AS actual, ((SELECT string_agg(table_name || '.' || column_name, ', ' ORDER BY table_name,column_name) FROM column_matches WHERE NOT matches))::text AS details
+    SELECT 4 AS test_no, 'Matching column definitions' AS test_name, 323::bigint AS expected, ((SELECT count(*) FROM column_matches WHERE matches))::bigint AS actual, ((SELECT string_agg(table_name || '.' || column_name, ', ' ORDER BY table_name,column_name) FROM column_matches WHERE NOT matches))::text AS details
     UNION ALL
     SELECT 5 AS test_no, 'Primary keys' AS test_name, 54::bigint AS expected, ((SELECT count(*) FROM public_constraints WHERE contype='p'))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
-    SELECT 6 AS test_no, 'Composite primary keys' AS test_name, 25::bigint AS expected, ((SELECT count(*) FROM public_constraints WHERE contype='p' AND cardinality(conkey)>1))::bigint AS actual, (NULL::text)::text AS details
+    SELECT 6 AS test_no, 'Composite primary keys' AS test_name, 26::bigint AS expected, ((SELECT count(*) FROM public_constraints WHERE contype='p' AND cardinality(conkey)>1))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
     SELECT 7 AS test_no, 'Foreign keys (validated)' AS test_name, 80::bigint AS expected, ((SELECT count(*) FROM public_constraints WHERE contype='f' AND convalidated))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
@@ -2064,7 +2063,7 @@ tests AS (
     UNION ALL
     SELECT 11 AS test_no, 'Matching CHECK counts per table' AS test_name, 54::bigint AS expected, ((SELECT count(*) FROM check_matches WHERE matches))::bigint AS actual, ((SELECT string_agg(table_name, ', ' ORDER BY table_name) FROM check_matches WHERE NOT matches))::text AS details
     UNION ALL
-    SELECT 12 AS test_no, 'Identity columns' AS test_name, 29::bigint AS expected, ((SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'))::bigint AS actual, (NULL::text)::text AS details
+    SELECT 12 AS test_no, 'Identity columns' AS test_name, 28::bigint AS expected, ((SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND is_identity='YES'))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL
     SELECT 13 AS test_no, 'Total sample records' AS test_name, 532::bigint AS expected, ((SELECT sum(actual_rows) FROM fixture_checks))::bigint AS actual, (NULL::text)::text AS details
     UNION ALL

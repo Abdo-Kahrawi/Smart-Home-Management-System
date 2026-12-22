@@ -13,7 +13,7 @@
   ],
   "validation": {
     "relations": 54,
-    "columns": 324,
+    "columns": 323,
     "total_rows": 532,
     "foreign_key_constraints": 80,
     "non_null_fk_references_checked": 710,
@@ -954,15 +954,15 @@
     },
     "ENERGY_USAGE_SESSION": {
       "columns": [
-        "session_id",
+        "device_id",
         "start_time",
         "end_time",
         "energy_consumed",
-        "estimated_cost",
-        "device_id"
+        "estimated_cost"
       ],
       "primary_key": [
-        "session_id"
+        "device_id",
+        "start_time"
       ],
       "unique": [],
       "foreign_keys": [
@@ -978,12 +978,11 @@
         }
       ],
       "relax_types": {
-        "session_id": "number",
+        "device_id": "number",
         "start_time": "string",
         "end_time": "string",
         "energy_consumed": "number",
-        "estimated_cost": "number",
-        "device_id": "number"
+        "estimated_cost": "number"
       }
     },
     "ENERGY_METER": {
@@ -5427,116 +5426,102 @@
     ],
     "ENERGY_USAGE_SESSION": [
       {
-        "session_id": 1,
+        "device_id": 1,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0078,
-        "estimated_cost": 0.0117,
-        "device_id": 1
+        "estimated_cost": 0.0117
       },
       {
-        "session_id": 2,
+        "device_id": 2,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 1.125,
-        "estimated_cost": 1.6875,
-        "device_id": 2
+        "estimated_cost": 1.6875
       },
       {
-        "session_id": 3,
+        "device_id": 3,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.063,
-        "estimated_cost": 0.0945,
-        "device_id": 3
+        "estimated_cost": 0.0945
       },
       {
-        "session_id": 4,
+        "device_id": 4,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0054,
-        "estimated_cost": 0.0081,
-        "device_id": 4
+        "estimated_cost": 0.0081
       },
       {
-        "session_id": 5,
+        "device_id": 5,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0605,
-        "estimated_cost": 0.0907,
-        "device_id": 5
+        "estimated_cost": 0.0907
       },
       {
-        "session_id": 7,
+        "device_id": 7,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0075,
-        "estimated_cost": 0.0112,
-        "device_id": 7
+        "estimated_cost": 0.0112
       },
       {
-        "session_id": 8,
+        "device_id": 8,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.525,
-        "estimated_cost": 0.9188,
-        "device_id": 8
+        "estimated_cost": 0.9188
       },
       {
-        "session_id": 9,
+        "device_id": 9,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.081,
-        "estimated_cost": 0.1418,
-        "device_id": 9
+        "estimated_cost": 0.1418
       },
       {
-        "session_id": 10,
+        "device_id": 10,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0066,
-        "estimated_cost": 0.0115,
-        "device_id": 10
+        "estimated_cost": 0.0115
       },
       {
-        "session_id": 11,
+        "device_id": 11,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0078,
-        "estimated_cost": 0.0136,
-        "device_id": 11
+        "estimated_cost": 0.0136
       },
       {
-        "session_id": 12,
+        "device_id": 12,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 2.7,
-        "estimated_cost": 4.725,
-        "device_id": 12
+        "estimated_cost": 4.725
       },
       {
-        "session_id": 13,
+        "device_id": 13,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.0042,
-        "estimated_cost": 0.0073,
-        "device_id": 13
+        "estimated_cost": 0.0073
       },
       {
-        "session_id": 14,
+        "device_id": 14,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 0.675,
-        "estimated_cost": 1.1813,
-        "device_id": 14
+        "estimated_cost": 1.1813
       },
       {
-        "session_id": 17,
+        "device_id": 17,
         "start_time": "2026-12-19 17:00:00",
         "end_time": "2026-12-19 18:00:00",
         "energy_consumed": 1.5,
-        "estimated_cost": 2.625,
-        "device_id": 17
+        "estimated_cost": 2.625
       }
     ],
     "ENERGY_METER": [

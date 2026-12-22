@@ -367,7 +367,7 @@ MeterTotals = γ meter_id;
 
 ```text
 γ DEVICE.device_id, device_name;
- count(session_id) -> session_count,
+ count(start_time) -> session_count,
  sum(energy_consumed) -> usage_kwh,
  sum(estimated_cost) -> estimated_total_cost,
  avg(energy_consumed) -> avg_session_kwh

@@ -25,13 +25,13 @@ The database itself is created manually in pgAdmin, which is why the SQL filenam
 | Metric | Expected |
 |---|---:|
 | Tables | 54 |
-| Columns | 324 |
+| Columns | 323 |
 | Primary keys | 54 |
-| Composite primary keys | 25 |
+| Composite primary keys | 26 |
 | Foreign keys | 80 |
 | Unique constraints | 9 |
 | CHECK constraints | 93 |
-| Identity columns | 29 |
+| Identity columns | 28 |
 | Sample records | 532 |
 | Query count | 36 |
 | Equivalent optimization pairs | 5 |
