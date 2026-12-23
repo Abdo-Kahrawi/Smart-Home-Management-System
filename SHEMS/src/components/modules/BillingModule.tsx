@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useShems } from '../../context/ShemsContext';
-import { createId, formatCurrency, formatKwh, nowTimestamp } from '../../lib/format';
+import { formatCurrency, formatKwh, today } from '../../lib/format';
 import { getPermissions } from '../../lib/permissions';
 import { EnergyBill } from '../../types/shems';
 import { Button, ConfirmDialog, EmptyState, Modal, PageHeader, Panel, StatusText } from '../ui/Primitives';
 
 export function BillingModule() {
-  const { db, selectedHome, activeUser, activeRole, updateDb, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords } = useShems();
   const perms = getPermissions(activeRole);
 
   const [selectedBill, setSelectedBill] = useState<EnergyBill | null>(null);
@@ -34,12 +34,12 @@ export function BillingModule() {
       <div>
         <PageHeader
           title="Billing & Tariffs"
-          subtitle="Restricted view based on the currently simulated home role."
+          subtitle="Not available for your role in this home."
         />
         <Panel>
           <EmptyState
             title={`Billing access restricted for ${activeRole}`}
-            description="Switch the demo role selector in the top bar to Owner or Resident to review tariff plans, utility accounts, and sample energy bills."
+            description="Home Owners and Residents can see bills and tariffs."
           />
         </Panel>
       </div>
@@ -48,49 +48,32 @@ export function BillingModule() {
 
   const currentBill = bills[0];
 
-  const recordDemoPayment = () => {
+  const outstanding = (bill: EnergyBill) => Math.max(0, Math.round((bill.totalUsd - bill.paidUsd) * 100) / 100);
+
+  const recordPayment = async () => {
     if (!payingBill) return;
-    const ts = nowTimestamp();
-    const ref = `DEMO-TXN-${Math.floor(100000 + Math.random() * 900000)}`;
-    updateDb((prev) => ({
-      ...prev,
-      energyBills: prev.energyBills.map((b) => (b.id === payingBill.id ? { ...b, status: 'Paid' } : b)),
-      payments: [
-        {
-          id: createId('pay'),
-          billId: payingBill.id,
-          homeId: payingBill.homeId,
-          amountUsd: payingBill.totalUsd,
-          method: 'Demo Record Only (No Card)',
-          reference: ref,
-          paidAt: ts,
-          actor: activeUser.fullName,
-        },
-        ...prev.payments,
-      ],
-    }));
-    addAuditLog({
-      actionType: 'Demo Payment',
-      entity: payingBill.periodLabel,
-      details: `Recorded fictional payment ${formatCurrency(payingBill.totalUsd)} (${ref})`,
-      status: 'Demo Note',
-    });
-    if (selectedBill?.id === payingBill.id) {
-      setSelectedBill({ ...payingBill, status: 'Paid' });
+    const [account, period] = payingBill.id.split('-');
+    const key = { utility_account_id: account, period_id: period };
+    const numbers = payments.filter((p) => p.billId === payingBill.id).map((p) => Number(p.id.split('-')[2]));
+    const saved = await saveRecords('Payment recorded', [
+      { type: 'insert', table: 'payment', values: { ...key, payment_id: Math.max(0, ...numbers) + 1, payment_date: today(), amount: outstanding(payingBill), payment_method: 'Cash', transaction_reference: `SHEMS-${payingBill.id}-${Date.now()}`, status: 'Successful' } },
+      { type: 'update', table: 'energy_bill', key, values: { status: 'Paid' } },
+    ], `Payment recorded for ${payingBill.periodLabel}.`);
+    if (saved) {
+      setPayingBill(null);
+      setSelectedBill(null);
     }
-    setPayingBill(null);
-    notify(`Demo payment recorded (${ref}). No real payment was collected or processed.`, 'info');
   };
 
   return (
     <div>
       <PageHeader
         title="Billing & Tariffs"
-        subtitle="Fictional utility account, tariff rates, and demo billing ledger (USD). No real payment credentials are requested or processed."
+        subtitle="Account, tariff and bills in EGP. Payments recorded here are bookkeeping only; no money moves."
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <Panel title="Utility Account (Demo)" subtitle="Schema: UtilityAccount">
+        <Panel title="Utility account">
           {utility ? (
             <dl className="space-y-2.5 text-xs">
               <div>
@@ -106,8 +89,8 @@ export function BillingModule() {
                 <dd className="text-slate-700 mt-0.5">{utility.serviceAddress}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Autopay (Demo Flag)</dt>
-                <dd className="text-slate-800 mt-0.5">{utility.autopayEnabled ? 'Enabled' : 'Manual'}</dd>
+                <dt className="text-slate-500">Contract</dt>
+                <dd className="text-slate-800 mt-0.5">{utility.status}, since {utility.contractStart}</dd>
               </div>
             </dl>
           ) : (
@@ -115,7 +98,7 @@ export function BillingModule() {
           )}
         </Panel>
 
-        <Panel title="Current Tariff Plan" subtitle="Schema: BillPlanRate" className="lg:col-span-2">
+        <Panel title="Current tariff plan" className="lg:col-span-2">
           {plan ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
@@ -125,7 +108,7 @@ export function BillingModule() {
                   <span className="font-medium text-teal-700">{plan.rateType}</span>
                 </div>
                 <span className="text-slate-500 font-mono tabular-nums">
-                  Fixed {formatCurrency(plan.fixedMonthlyChargeUsd)}/mo · Tax {plan.taxRatePercent}% · Export {formatCurrency(plan.exportCreditRateUsd)}/kWh
+                  Fixed {formatCurrency(plan.fixedMonthlyChargeUsd)}/mo · Tax {plan.taxRatePercent}%
                 </span>
               </div>
               <div className="overflow-x-auto border border-slate-200 rounded-md">
@@ -134,7 +117,7 @@ export function BillingModule() {
                     <tr>
                       <th className="text-left font-medium px-4 py-2">Period / Tier</th>
                       <th className="text-left font-medium px-4 py-2">Schedule / Range</th>
-                      <th className="text-right font-medium px-4 py-2">Rate (USD / kWh)</th>
+                      <th className="text-right font-medium px-4 py-2">Rate per kWh</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -165,13 +148,13 @@ export function BillingModule() {
             <p className="mt-1 text-sm font-semibold text-slate-900">{currentBill.periodLabel}</p>
           </div>
           <div className="p-4">
-            <p className="text-xs text-slate-500">Estimated Total</p>
+            <p className="text-xs text-slate-500">Total</p>
             <p className="mt-1 text-lg font-semibold font-mono tabular-nums text-slate-900">{formatCurrency(currentBill.totalUsd)}</p>
           </div>
           <div className="p-4 border-r lg:border-r-0 border-slate-200">
-            <p className="text-xs text-slate-500">Consumed / Exported</p>
+            <p className="text-xs text-slate-500">Consumed</p>
             <p className="mt-1 text-sm font-mono tabular-nums text-slate-800">
-              {formatKwh(currentBill.consumedKwh)} / {formatKwh(currentBill.exportedKwh)}
+              {formatKwh(currentBill.consumedKwh)}
             </p>
           </div>
           <div className="p-4">
@@ -187,11 +170,11 @@ export function BillingModule() {
               <Button
                 size="sm"
                 variant="primary"
-                disabled={!perms.canRecordDemoPayment}
-                title={perms.canRecordDemoPayment ? 'Record demo payment' : `Restricted for ${activeRole} role`}
+                disabled={!perms.canRecordPayment}
+                title={perms.canRecordPayment ? 'Record a payment' : `Restricted for ${activeRole} role`}
                 onClick={() => setPayingBill(currentBill)}
               >
-                Mark Paid (Demo)
+                Record payment
               </Button>
             )}
           </div>
@@ -199,16 +182,15 @@ export function BillingModule() {
       )}
 
       {/* Bills List */}
-      <Panel title="Energy Bills" subtitle="Select any bill to view energy cost, tax, fixed charges, and export credit breakdown." noPadding className="mb-6">
+      <Panel title="Energy Bills" subtitle="Select any bill to view energy cost, tax and fixed charges." noPadding className="mb-6">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
               <tr>
                 <th className="text-left font-medium px-5 py-2.5">Billing Period</th>
                 <th className="text-right font-medium px-4 py-2.5">Consumed</th>
-                <th className="text-right font-medium px-4 py-2.5">Exported</th>
                 <th className="text-left font-medium px-4 py-2.5">Due Date</th>
-                <th className="text-right font-medium px-4 py-2.5">Total (USD)</th>
+                <th className="text-right font-medium px-4 py-2.5">Total</th>
                 <th className="text-left font-medium px-4 py-2.5">Status</th>
                 <th className="text-right font-medium px-5 py-2.5">Action</th>
               </tr>
@@ -218,7 +200,6 @@ export function BillingModule() {
                 <tr key={bill.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-3 font-medium text-slate-900">{bill.periodLabel}</td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-xs text-slate-700">{formatKwh(bill.consumedKwh)}</td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-xs text-slate-700">{formatKwh(bill.exportedKwh)}</td>
                   <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-600">{bill.dueDate}</td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-xs font-semibold text-slate-900">{formatCurrency(bill.totalUsd)}</td>
                   <td className="px-4 py-3 text-xs"><StatusText status={bill.status} /></td>
@@ -230,13 +211,13 @@ export function BillingModule() {
                     >
                       View Detail
                     </button>
-                    {bill.status !== 'Paid' && perms.canRecordDemoPayment && (
+                    {bill.status !== 'Paid' && perms.canRecordPayment && (
                       <button
                         type="button"
                         onClick={() => setPayingBill(bill)}
                         className="text-xs font-medium text-slate-700 hover:underline"
                       >
-                        Demo Pay
+                        Record payment
                       </button>
                     )}
                   </td>
@@ -248,9 +229,9 @@ export function BillingModule() {
       </Panel>
 
       {/* Payment Ledger */}
-      <Panel title="Demo Payment History" subtitle="Simulated ledger only — no financial accounts connected." noPadding>
+      <Panel title="Payments" noPadding>
         {payments.length === 0 ? (
-          <p className="p-5 text-sm text-slate-500">No demo payments logged for this home.</p>
+          <p className="p-5 text-sm text-slate-500">No payments for this home yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -259,7 +240,7 @@ export function BillingModule() {
                   <th className="text-left font-medium px-5 py-2.5">Paid At</th>
                   <th className="text-left font-medium px-4 py-2.5">Reference</th>
                   <th className="text-left font-medium px-4 py-2.5">Method</th>
-                  <th className="text-left font-medium px-4 py-2.5">Recorded By</th>
+                  <th className="text-left font-medium px-4 py-2.5">Status</th>
                   <th className="text-right font-medium px-5 py-2.5">Amount</th>
                 </tr>
               </thead>
@@ -269,7 +250,7 @@ export function BillingModule() {
                     <td className="px-5 py-2.5 font-mono tabular-nums text-slate-600">{p.paidAt}</td>
                     <td className="px-4 py-2.5 font-mono text-slate-800">{p.reference}</td>
                     <td className="px-4 py-2.5 text-slate-600">{p.method}</td>
-                    <td className="px-4 py-2.5 text-slate-700">{p.actor}</td>
+                    <td className="px-4 py-2.5"><StatusText status={p.status} /></td>
                     <td className="px-5 py-2.5 text-right font-mono tabular-nums font-medium text-slate-900">{formatCurrency(p.amountUsd)}</td>
                   </tr>
                 ))}
@@ -298,15 +279,11 @@ export function BillingModule() {
                 <dd className="font-mono tabular-nums text-slate-900">{formatCurrency(selectedBill.fixedChargesUsd)}</dd>
               </div>
               <div className="px-4 py-2.5 flex justify-between">
-                <dt className="text-slate-600">Export / Feed-in Credit ({formatKwh(selectedBill.exportedKwh)})</dt>
-                <dd className="font-mono tabular-nums text-emerald-700">-{formatCurrency(selectedBill.exportCreditUsd)}</dd>
-              </div>
-              <div className="px-4 py-2.5 flex justify-between">
-                <dt className="text-slate-600">Estimated Tax</dt>
+                <dt className="text-slate-600">Tax</dt>
                 <dd className="font-mono tabular-nums text-slate-900">{formatCurrency(selectedBill.taxUsd)}</dd>
               </div>
               <div className="px-4 py-3 flex justify-between bg-slate-50 font-semibold">
-                <dt className="text-slate-900">Total Amount Due (USD)</dt>
+                <dt className="text-slate-900">Total{selectedBill.paidUsd > 0 && ` (${formatCurrency(selectedBill.paidUsd)} paid)`}</dt>
                 <dd className="font-mono tabular-nums text-slate-900">{formatCurrency(selectedBill.totalUsd)}</dd>
               </div>
             </dl>
@@ -314,8 +291,8 @@ export function BillingModule() {
               <StatusText status={selectedBill.status} className="text-xs" />
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={() => setSelectedBill(null)}>Close</Button>
-                {selectedBill.status !== 'Paid' && perms.canRecordDemoPayment && (
-                  <Button variant="primary" onClick={() => setPayingBill(selectedBill)}>Record Demo Payment</Button>
+                {selectedBill.status !== 'Paid' && perms.canRecordPayment && (
+                  <Button variant="primary" onClick={() => setPayingBill(selectedBill)}>Record payment</Button>
                 )}
               </div>
             </div>
@@ -325,11 +302,11 @@ export function BillingModule() {
 
       <ConfirmDialog
         open={Boolean(payingBill)}
-        title="Record demo payment?"
-        message={`This marks "${payingBill?.periodLabel}" (${payingBill ? formatCurrency(payingBill.totalUsd) : ''}) as Paid in local demo data only. No card, bank, or real payment details are collected.`}
-        confirmLabel="Record demo payment"
+        title="Record payment?"
+        message={payingBill ? `This records a cash payment of ${formatCurrency(outstanding(payingBill))} and marks ${payingBill.periodLabel} as paid. No real payment is made.` : ''}
+        confirmLabel="Record payment"
         onCancel={() => setPayingBill(null)}
-        onConfirm={recordDemoPayment}
+        onConfirm={recordPayment}
       />
     </div>
   );

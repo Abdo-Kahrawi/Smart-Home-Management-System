@@ -24,7 +24,7 @@ export function SimpleBarChart({
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const maxVal = Math.max(
-    1,
+    0.001,
     ...data.map((d) => Math.max(d.value, d.secondaryValue ?? 0))
   );
 
@@ -67,7 +67,7 @@ export function SimpleBarChart({
         >
           {ticks.map((t) => {
             const y = padTop + plotH - t * plotH;
-            const labelVal = (maxVal * t).toFixed(maxVal >= 10 ? 0 : 1);
+            const labelVal = (maxVal * t).toFixed(maxVal >= 10 ? 0 : maxVal >= 1 ? 1 : 2);
             return (
               <g key={t}>
                 <line
@@ -75,7 +75,7 @@ export function SimpleBarChart({
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="#e2e8f0"
+                  stroke="var(--color-slate-200)"
                   strokeWidth={1}
                 />
                 <text
@@ -83,7 +83,7 @@ export function SimpleBarChart({
                   y={y + 4}
                   textAnchor="end"
                   className="fill-slate-500 font-mono"
-                  fontSize={10}
+                  fontSize={11}
                 >
                   {labelVal}
                 </text>
@@ -117,7 +117,7 @@ export function SimpleBarChart({
                   y={padTop}
                   width={Math.max(4, groupW - 4)}
                   height={plotH}
-                  fill={isHovered ? '#f1f5f9' : 'transparent'}
+                  fill={isHovered ? 'var(--color-slate-100)' : 'transparent'}
                 />
                 <rect
                   x={x1}
@@ -125,7 +125,7 @@ export function SimpleBarChart({
                   width={barW}
                   height={Math.max(2, h1)}
                   rx={2}
-                  fill={isHovered ? '#115e59' : '#0f766e'}
+                  fill={isHovered ? 'var(--color-teal-800)' : 'var(--color-teal-700)'}
                 >
                   <title>
                     {d.label}: {d.value.toFixed(2)} {unit}
@@ -139,7 +139,7 @@ export function SimpleBarChart({
                     width={barW}
                     height={Math.max(d.secondaryValue > 0 ? 2 : 0, h2)}
                     rx={2}
-                    fill={isHovered ? '#b45309' : '#d97706'}
+                    fill={isHovered ? 'var(--color-amber-700)' : 'var(--color-amber-500)'}
                   >
                     <title>
                       {d.label} ({secondaryLabel}): {d.secondaryValue.toFixed(2)} {unit}
@@ -151,7 +151,7 @@ export function SimpleBarChart({
                   y={height - 14}
                   textAnchor="middle"
                   className="fill-slate-600"
-                  fontSize={10}
+                  fontSize={11}
                 >
                   {d.label.length > 10 ? `${d.label.slice(0, 9)}…` : d.label}
                 </text>
@@ -198,7 +198,7 @@ export function HorizontalShareList({
   return (
     <ul className="space-y-3">
       {items.map((item) => {
-        const pctWidth = Math.max(2, (item.value / maxVal) * 100);
+        const pctWidth = item.value > 0 ? Math.max(2, (item.value / maxVal) * 100) : 0;
         const share = ((item.value / total) * 100).toFixed(0);
         return (
           <li key={item.label} className="space-y-1">
@@ -229,12 +229,12 @@ export function HorizontalShareList({
 
 export function BatteryGauge({
   socPct,
-  healthPct,
+  health,
   capacityKwh,
   mode,
 }: {
   socPct: number;
-  healthPct: number;
+  health: string;
   capacityKwh: number;
   mode: string;
 }) {
@@ -247,13 +247,13 @@ export function BatteryGauge({
     <div className="flex items-center gap-6">
       <div className="relative w-36 h-36 shrink-0">
         <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90" role="img" aria-label={`Battery state of charge ${clamped}%`}>
-          <circle cx="70" cy="70" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="12" />
+          <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--color-slate-200)" strokeWidth="12" />
           <circle
             cx="70"
             cy="70"
             r={radius}
             fill="none"
-            stroke={clamped < 25 ? '#d97706' : '#0f766e'}
+            stroke={clamped < 25 ? 'var(--color-amber-500)' : 'var(--color-teal-700)'}
             strokeWidth="12"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -278,7 +278,7 @@ export function BatteryGauge({
         </div>
         <div>
           <dt className="text-slate-500">Battery Health</dt>
-          <dd className="font-mono tabular-nums font-medium text-emerald-700">{healthPct}%</dd>
+          <dd className="font-mono tabular-nums font-medium text-emerald-700">{health}</dd>
         </div>
       </dl>
     </div>

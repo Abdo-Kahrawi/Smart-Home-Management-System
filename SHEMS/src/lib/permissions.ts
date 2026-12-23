@@ -1,158 +1,54 @@
 import { Device, UserRole } from '../types/shems';
 
-export interface RolePermissions {
-  label: UserRole;
-  summary: string;
-  canManageSpaces: boolean;
-  canManageDevices: boolean;
-  canControlAllDevices: boolean;
-  canControlBasicDevices: boolean;
-  canControlThermostat: boolean;
-  canManageAutomations: boolean;
-  canActivateAllScenes: boolean;
-  canActivateSafeScenes: boolean;
-  canManageSchedules: boolean;
-  canAcknowledgeAlerts: boolean;
-  canViewBilling: boolean;
-  canRecordDemoPayment: boolean;
-  canManageDer: boolean;
-  canManageMaintenance: boolean;
-  canManageFirmware: boolean;
-  canManageMembers: boolean;
-  canViewAuditLog: boolean;
-}
+/** Permission codes per role, as stored in ROLE_PERMISSION. */
+export type RolePermissionCodes = Partial<Record<UserRole, string[]>>;
 
-const ROLE_PERMISSIONS: Record<UserRole, RolePermissions> = {
-  Owner: {
-    label: 'Owner',
-    summary: 'Full access across spaces, devices, automations, billing, members, and logs.',
-    canManageSpaces: true,
-    canManageDevices: true,
-    canControlAllDevices: true,
-    canControlBasicDevices: true,
-    canControlThermostat: true,
-    canManageAutomations: true,
-    canActivateAllScenes: true,
-    canActivateSafeScenes: true,
-    canManageSchedules: true,
-    canAcknowledgeAlerts: true,
-    canViewBilling: true,
-    canRecordDemoPayment: true,
-    canManageDer: true,
-    canManageMaintenance: true,
-    canManageFirmware: true,
-    canManageMembers: true,
-    canViewAuditLog: true,
-  },
-  Resident: {
-    label: 'Resident',
-    summary: 'Can control devices, run scenes, view billing and reports, and manage alerts.',
-    canManageSpaces: false,
-    canManageDevices: false,
-    canControlAllDevices: true,
-    canControlBasicDevices: true,
-    canControlThermostat: true,
-    canManageAutomations: true,
-    canActivateAllScenes: true,
-    canActivateSafeScenes: true,
-    canManageSchedules: true,
-    canAcknowledgeAlerts: true,
-    canViewBilling: true,
-    canRecordDemoPayment: false,
-    canManageDer: false,
-    canManageMaintenance: false,
-    canManageFirmware: false,
-    canManageMembers: false,
-    canViewAuditLog: true,
-  },
-  Guest: {
-    label: 'Guest',
-    summary: 'Limited access to view rooms and adjust lights, dimmers, and room comfort.',
-    canManageSpaces: false,
-    canManageDevices: false,
-    canControlAllDevices: false,
-    canControlBasicDevices: true,
-    canControlThermostat: true,
-    canManageAutomations: false,
-    canActivateAllScenes: false,
-    canActivateSafeScenes: true,
-    canManageSchedules: false,
-    canAcknowledgeAlerts: false,
-    canViewBilling: false,
-    canRecordDemoPayment: false,
-    canManageDer: false,
-    canManageMaintenance: false,
-    canManageFirmware: false,
-    canManageMembers: false,
-    canViewAuditLog: false,
-  },
-  Child: {
-    label: 'Child',
-    summary: 'Safe controls only (lights and safe scenes). Restricted from locks, EV, thermostat, and billing.',
-    canManageSpaces: false,
-    canManageDevices: false,
-    canControlAllDevices: false,
-    canControlBasicDevices: true,
-    canControlThermostat: false,
-    canManageAutomations: false,
-    canActivateAllScenes: false,
-    canActivateSafeScenes: true,
-    canManageSchedules: false,
-    canAcknowledgeAlerts: false,
-    canViewBilling: false,
-    canRecordDemoPayment: false,
-    canManageDer: false,
-    canManageMaintenance: false,
-    canManageFirmware: false,
-    canManageMembers: false,
-    canViewAuditLog: false,
-  },
-  Installer: {
-    label: 'Installer',
-    summary: 'Technical access to register devices, manage maintenance, firmware, DER assets, and system logs.',
-    canManageSpaces: false,
-    canManageDevices: true,
-    canControlAllDevices: true,
-    canControlBasicDevices: true,
-    canControlThermostat: true,
-    canManageAutomations: false,
-    canActivateAllScenes: false,
-    canActivateSafeScenes: false,
-    canManageSchedules: false,
-    canAcknowledgeAlerts: true,
-    canViewBilling: false,
-    canRecordDemoPayment: false,
-    canManageDer: true,
-    canManageMaintenance: true,
-    canManageFirmware: true,
-    canManageMembers: false,
-    canViewAuditLog: true,
-  },
+const SUMMARY: Record<UserRole, string> = {
+  Owner: 'Manages the home, its members, devices, automations and billing.',
+  Resident: 'Controls devices, activates scenes and views energy and bills.',
+  Guest: 'Views the rooms shared through an access grant.',
+  Child: 'Views the rooms shared through an access grant.',
 };
 
-export function getPermissions(role: UserRole): RolePermissions {
-  return ROLE_PERMISSIONS[role];
+let roleCodes: RolePermissionCodes = {};
+
+/** Called with the server's data before the dashboard renders. */
+export function configurePermissions(codes: RolePermissionCodes) {
+  roleCodes = codes;
+}
+
+/**
+ * Decides which controls to show. The server checks the same permissions again on
+ * every request, so changing these values in the browser grants nothing.
+ */
+export function getPermissions(role: UserRole) {
+  const has = (code: string) => roleCodes[role]?.includes(code) ?? false;
+  const owner = role === 'Owner';
+  return {
+    label: role,
+    summary: SUMMARY[role],
+    canManageSpaces: owner,
+    canManageDevices: has('device:manage'),
+    canControlDevices: has('device:control'),
+    canManageAutomations: has('automation:manage'),
+    canViewRoutines: has('automation:manage') || has('device:control'),
+    canManageSchedules: has('automation:manage'),
+    canAcknowledgeAlerts: has('device:control'),
+    canViewBilling: has('billing:view'),
+    canRecordPayment: owner && has('billing:view'),
+    canManageMaintenance: has('device:manage'),
+    canManageFirmware: has('device:manage'),
+    canManageMembers: owner,
+    canViewAuditLog: owner,
+  };
 }
 
 export function canControlDevice(role: UserRole, device: Device): boolean {
-  const perms = getPermissions(role);
-  if (perms.canControlAllDevices) return true;
-  if (device.type === 'Smart Light' || device.type === 'Dimmer Switch' || device.type === 'Smart Blind') {
-    return perms.canControlBasicDevices;
-  }
-  if (device.type === 'Thermostat') {
-    return perms.canControlThermostat;
-  }
-  return false;
+  return device.capabilities.length > 0 && getPermissions(role).canControlDevices;
 }
 
-export function canActivateScene(role: UserRole, presetKey: string): boolean {
-  const perms = getPermissions(role);
-  if (perms.canActivateAllScenes) return true;
-  if (perms.canActivateSafeScenes) {
-    return presetKey === 'Sleep' || presetKey === 'Movie' || presetKey === 'Home';
-  }
-  return false;
+export function canActivateScene(role: UserRole): boolean {
+  return getPermissions(role).canControlDevices;
 }
 
-export const ALL_ROLES: UserRole[] = ['Owner', 'Resident', 'Guest', 'Child', 'Installer'];
+export const ALL_ROLES: UserRole[] = ['Owner', 'Resident', 'Guest', 'Child'];

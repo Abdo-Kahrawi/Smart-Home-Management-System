@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { createId, formatKwh, formatPower, nowTimestamp } from '../../lib/format';
+import { formatKwh, formatPower, today } from '../../lib/format';
 import { canControlDevice, getPermissions } from '../../lib/permissions';
-import { ConnectionStatus, Device, DeviceCapability, DeviceType } from '../../types/shems';
+import { api, messageOf } from '../../lib/api';
+import { ConnectionStatus, Device, DeviceType } from '../../types/shems';
 import {
   Button,
   ConfirmDialog,
@@ -18,30 +19,17 @@ import {
   ToggleSwitch,
 } from '../ui/Primitives';
 
-const DEVICE_TYPES: DeviceType[] = [
-  'Smart Light',
-  'Dimmer Switch',
-  'Thermostat',
-  'Smart Plug',
-  'EV Charger',
-  'Heat Pump',
-  'Smart Lock',
-  'Appliance',
-  'Smart Blind',
-  'Solar Sensor',
-];
+const DEVICE_TYPES: DeviceType[] = ['Light', 'AC', 'Refrigerator', 'TV', 'Plug', 'Inverter', 'Battery', 'EV Charger', 'Hub'];
 
-function defaultCapabilitiesForType(type: DeviceType): DeviceCapability[] {
-  if (type === 'Smart Light') return ['on_off', 'brightness'];
-  if (type === 'Dimmer Switch' || type === 'Smart Blind') return ['on_off', 'dimmer'];
-  if (type === 'Thermostat' || type === 'Heat Pump') return ['on_off', 'thermostat'];
-  if (type === 'Smart Lock') return ['lock'];
-  if (type === 'EV Charger') return ['on_off', 'ev_current'];
-  return ['on_off'];
+interface DeviceModel {
+  manufacturer: string;
+  model: string;
+  power_rating: string;
 }
+const modelKey = (m: { manufacturer: string; model: string }) => JSON.stringify([m.manufacturer, m.model]);
 
 export function DevicesModule() {
-  const { db, selectedHome, activeRole, updateDb, applyDeviceControl, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords, applyDeviceControl, notify } = useShems();
   const perms = getPermissions(activeRole);
 
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
@@ -55,20 +43,18 @@ export function DevicesModule() {
   const [editing, setEditing] = useState<Device | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
   const [formError, setFormError] = useState('');
-  const [form, setForm] = useState({
-    name: '',
-    manufacturer: '',
-    model: '',
-    type: 'Smart Light' as DeviceType,
-    roomId: '',
-    hubId: '',
-    status: 'Online' as ConnectionStatus,
-    ratedPowerWatts: '60',
-    firmwareVersion: '1.0.0',
-  });
+  const [models, setModels] = useState<DeviceModel[]>([]);
+  const [form, setForm] = useState({ name: '', serial: '', model: '', roomId: '', status: 'Online' as ConnectionStatus, firmwareVersion: '1.0' });
+
+  useEffect(() => {
+    if (!modalOpen || models.length) return;
+    api<{ rows: DeviceModel[] }>('/records/device_model').then(({ rows }) => {
+      setModels(rows);
+      setForm((f) => ({ ...f, model: f.model || (rows[0] ? modelKey(rows[0]) : '') }));
+    }).catch((error) => notify(messageOf(error), 'error'));
+  }, [modalOpen, models.length, notify]);
 
   const rooms = useMemo(() => db.rooms.filter((r) => r.homeId === selectedHome.id), [db.rooms, selectedHome.id]);
-  const hubs = useMemo(() => db.hubs.filter((h) => h.homeId === selectedHome.id), [db.hubs, selectedHome.id]);
   const homeDevices = useMemo(() => db.devices.filter((d) => d.homeId === selectedHome.id), [db.devices, selectedHome.id]);
 
   const filtered = useMemo(() => {
@@ -98,127 +84,46 @@ export function DevicesModule() {
   const openCreateModal = () => {
     setEditing(null);
     setFormError('');
-    setForm({
-      name: '',
-      manufacturer: 'Lumio',
-      model: '',
-      type: 'Smart Light',
-      roomId: rooms[0]?.id ?? '',
-      hubId: hubs[0]?.id ?? '',
-      status: 'Online',
-      ratedPowerWatts: '60',
-      firmwareVersion: '1.0.0',
-    });
+    setForm({ name: '', serial: '', model: models[0] ? modelKey(models[0]) : '', roomId: rooms[0]?.id ?? '', status: 'Online', firmwareVersion: '1.0' });
     setModalOpen(true);
   };
 
   const openEditModal = (device: Device) => {
     setEditing(device);
     setFormError('');
-    setForm({
-      name: device.name,
-      manufacturer: device.manufacturer,
-      model: device.model,
-      type: device.type,
-      roomId: device.roomId ?? '',
-      hubId: device.hubId,
-      status: device.status,
-      ratedPowerWatts: String(device.ratedPowerWatts),
-      firmwareVersion: device.firmwareVersion,
-    });
+    setForm({ name: device.name, serial: device.serialNumber, model: modelKey(device), roomId: device.roomId ?? '', status: device.status, firmwareVersion: device.firmwareVersion });
     setModalOpen(true);
   };
 
-  const saveDevice = (e: React.FormEvent) => {
+  const saveDevice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim()) {
-      setFormError('Device name is required.');
+    if (!form.name.trim() || !form.serial.trim() || !form.model) {
+      setFormError('Name, serial number and model are required.');
       return;
     }
-    const watts = Math.max(1, Number(form.ratedPowerWatts) || 10);
-    const ts = nowTimestamp();
-    if (editing) {
-      updateDb((prev) => ({
-        ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === editing.id
-            ? {
-                ...d,
-                name: form.name.trim(),
-                manufacturer: form.manufacturer.trim() || 'Generic',
-                model: form.model.trim() || 'STD-1',
-                type: form.type,
-                roomId: form.roomId || null,
-                hubId: form.hubId || d.hubId,
-                status: form.status,
-                ratedPowerWatts: watts,
-                firmwareVersion: form.firmwareVersion.trim() || '1.0.0',
-                capabilities: d.type === form.type ? d.capabilities : defaultCapabilitiesForType(form.type),
-                lastUpdated: ts,
-              }
-            : d
-        ),
-      }));
-      addAuditLog({ actionType: 'Device Updated', entity: form.name.trim(), details: `Updated metadata (${form.type})`, status: 'Success' });
-      notify(`Updated "${form.name.trim()}" in demo registry.`);
-    } else {
-      const caps = defaultCapabilitiesForType(form.type);
-      const newDev: Device = {
-        id: createId('dev'),
-        homeId: selectedHome.id,
-        roomId: form.roomId || null,
-        hubId: form.hubId || hubs[0]?.id || 'hub-m-1',
-        name: form.name.trim(),
-        manufacturer: form.manufacturer.trim() || 'Generic',
-        model: form.model.trim() || 'DEMO-1',
-        type: form.type,
-        capabilities: caps,
-        status: form.status,
-        ratedPowerWatts: watts,
-        firmwareVersion: form.firmwareVersion.trim() || '1.0.0',
-        latestFirmwareVersion: form.firmwareVersion.trim() || '1.0.0',
-        state: {
-          powerOn: false,
-          powerWatts: 0,
-          ...(caps.includes('brightness') ? { brightness: 60 } : {}),
-          ...(caps.includes('dimmer') ? { dimmerLevel: 50 } : {}),
-          ...(caps.includes('thermostat') ? { targetTempC: 21, currentTempC: 20 } : {}),
-          ...(caps.includes('lock') ? { locked: true, powerOn: true } : {}),
-          ...(caps.includes('ev_current') ? { evCurrentAmps: 16 } : {}),
-        },
-        lastUpdated: ts,
-      };
-      updateDb((prev) => ({ ...prev, devices: [newDev, ...prev.devices] }));
-      addAuditLog({ actionType: 'Device Registered', entity: newDev.name, details: `Added ${newDev.type} (${watts} W rated)`, status: 'Success' });
-      notify(`Registered "${newDev.name}" (demo device only).`);
-    }
-    setModalOpen(false);
+    const [manufacturer, model] = JSON.parse(form.model) as [string, string];
+    const values = { device_name: form.name.trim(), serial_number: form.serial.trim(), manufacturer, model, room_id: form.roomId || null, status: form.status, firmware_version: form.firmwareVersion.trim() };
+    const saved = editing
+      ? await saveRecords('Device updated', [{ type: 'update', table: 'device', key: { device_id: editing.id }, values }], `Updated ${values.device_name}.`)
+      : await saveRecords('Device registered', [{ type: 'insert', table: 'device', values: { ...values, installation_date: today(), home_id: selectedHome.id } }], `Registered ${values.device_name}.`);
+    if (saved) setModalOpen(false);
   };
 
-  const confirmRemoveDevice = () => {
+  const confirmRemoveDevice = async () => {
     if (!deleteTarget) return;
-    updateDb((prev) => ({
-      ...prev,
-      devices: prev.devices.filter((d) => d.id !== deleteTarget.id),
-    }));
-    addAuditLog({ actionType: 'Device Removed', entity: deleteTarget.name, details: 'Removed from local demo inventory', status: 'Success' });
-    if (selectedDeviceId === deleteTarget.id) setSelectedDeviceId(null);
-    notify(`Removed "${deleteTarget.name}".`);
+    if (await saveRecords('Device removed', [{ type: 'delete', table: 'device', key: { device_id: deleteTarget.id } }], `Removed ${deleteTarget.name}.`)) setSelectedDeviceId(null);
     setDeleteTarget(null);
   };
 
   const stateSummary = (d: Device) => {
-    if (d.capabilities.includes('lock')) return d.state.locked ? 'Locked' : 'Unlocked';
     if (!d.state.powerOn) return 'Off';
     if (d.state.brightness !== undefined) return `On · ${d.state.brightness}%`;
-    if (d.state.dimmerLevel !== undefined) return `On · ${d.state.dimmerLevel}%`;
-    if (d.state.targetTempC !== undefined) return `On · Target ${d.state.targetTempC}°C`;
-    if (d.state.evCurrentAmps !== undefined) return `Charging · ${d.state.evCurrentAmps} A`;
+    if (d.state.targetTempC !== undefined) return `On · ${d.state.targetTempC}°C`;
     return 'On';
   };
 
   const detailReadings = selectedDevice
-    ? db.energyReadings.filter((r) => r.deviceId === selectedDevice.id)
+    ? db.energyReadings.filter((r) => r.deviceId === selectedDevice.id && r.bucket === 'month').reverse()
     : [];
   const detailHistory = selectedDevice
     ? db.deviceStateHistory.filter((h) => h.deviceId === selectedDevice.id).slice(0, 6)
@@ -228,12 +133,12 @@ export function DevicesModule() {
     <div>
       <PageHeader
         title="Devices"
-        subtitle={`Local demo control panel for ${selectedHome.name}. Controls update browser state only — no physical hardware is connected.`}
+        subtitle={`${homeDevices.length} devices in ${selectedHome.name}. Commands are recorded in the database; no physical hardware is connected.`}
         actions={
           <Button
             variant="primary"
             disabled={!perms.canManageDevices}
-            title={perms.canManageDevices ? 'Register a demo device' : `Restricted for ${activeRole} role`}
+            title={perms.canManageDevices ? 'Register a device' : `Restricted for ${activeRole} role`}
             onClick={openCreateModal}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -291,7 +196,7 @@ export function DevicesModule() {
             >
               <option value="all">All Statuses</option>
               <option value="Online">Online</option>
-              <option value="Degraded">Degraded</option>
+              <option value="Faulty">Faulty</option>
               <option value="Offline">Offline</option>
             </select>
 
@@ -347,7 +252,7 @@ export function DevicesModule() {
                   <tbody className="divide-y divide-slate-100">
                     {filtered.map((d) => {
                       const room = rooms.find((r) => r.id === d.roomId);
-                      const allowed = canControlDevice(activeRole, d) && d.status !== 'Offline';
+                      const allowed = canControlDevice(activeRole, d) && d.status === 'Online';
                       const isSelected = selectedDeviceId === d.id;
                       return (
                         <tr
@@ -371,32 +276,7 @@ export function DevicesModule() {
                             <div className="text-[11px] text-slate-400">rated {formatPower(d.ratedPowerWatts)}</div>
                           </td>
                           <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                            {d.capabilities.includes('lock') ? (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={!allowed}
-                                onClick={() =>
-                                  applyDeviceControl(
-                                    d.id,
-                                    { locked: !d.state.locked },
-                                    !d.state.locked ? 'LOCK' : 'UNLOCK',
-                                    !d.state.locked ? 'Locked' : 'Unlocked'
-                                  )
-                                }
-                              >
-                                {d.state.locked ? 'Unlock' : 'Lock'}
-                              </Button>
-                            ) : (
-                              <ToggleSwitch
-                                checked={d.state.powerOn}
-                                disabled={!allowed}
-                                label={`Toggle ${d.name}`}
-                                onChange={(next) =>
-                                  applyDeviceControl(d.id, { powerOn: next }, next ? 'POWER_ON' : 'POWER_OFF', next ? 'On' : 'Off')
-                                }
-                              />
-                            )}
+                            <ToggleSwitch checked={d.state.powerOn} disabled={!allowed} label={`Power for ${d.name}`} onChange={(next) => applyDeviceControl(d.id, { powerOn: next })} />
                           </td>
                         </tr>
                       );
@@ -409,7 +289,7 @@ export function DevicesModule() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filtered.map((d) => {
                 const room = rooms.find((r) => r.id === d.roomId);
-                const allowed = canControlDevice(activeRole, d) && d.status !== 'Offline';
+                const allowed = canControlDevice(activeRole, d) && d.status === 'Online';
                 return (
                   <Panel
                     key={d.id}
@@ -429,16 +309,10 @@ export function DevicesModule() {
                         </p>
                       </div>
                       <ToggleSwitch
-                        checked={d.capabilities.includes('lock') ? Boolean(d.state.locked) : d.state.powerOn}
+                        checked={d.state.powerOn}
                         disabled={!allowed}
-                        label={`Control ${d.name}`}
-                        onChange={(next) => {
-                          if (d.capabilities.includes('lock')) {
-                            applyDeviceControl(d.id, { locked: next }, next ? 'LOCK' : 'UNLOCK', next ? 'Locked' : 'Unlocked');
-                          } else {
-                            applyDeviceControl(d.id, { powerOn: next }, next ? 'POWER_ON' : 'POWER_OFF', next ? 'On' : 'Off');
-                          }
-                        }}
+                        label={`Power for ${d.name}`}
+                        onChange={(next) => applyDeviceControl(d.id, { powerOn: next })}
                       />
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -475,24 +349,22 @@ export function DevicesModule() {
             <div className="space-y-5">
               <dl className="grid grid-cols-2 gap-3 text-xs pb-4 border-b border-slate-100">
                 <div>
-                  <dt className="text-slate-500">Connection</dt>
+                  <dt className="text-slate-500">Status</dt>
                   <dd className="mt-0.5"><StatusText status={selectedDevice.status} /></dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Hub</dt>
-                  <dd className="mt-0.5 text-slate-800 font-medium">
-                    {hubs.find((h) => h.id === selectedDevice.hubId)?.name ?? 'Primary Hub'}
-                  </dd>
+                  <dt className="text-slate-500">Network</dt>
+                  <dd className="mt-0.5 text-slate-800 font-medium">{selectedDevice.connection}</dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Live Load (Demo)</dt>
+                  <dt className="text-slate-500">Current load</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-slate-900 font-semibold">
                     {formatPower(selectedDevice.state.powerWatts)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-500">Firmware</dt>
-                  <dd className="mt-0.5 font-mono tabular-nums text-slate-700">v{selectedDevice.firmwareVersion}</dd>
+                  <dd className="mt-0.5 font-mono tabular-nums text-slate-700">{selectedDevice.firmwareVersion || 'Unknown'}</dd>
                 </div>
                 <div className="col-span-2">
                   <dt className="text-slate-500">Last Updated</dt>
@@ -500,17 +372,17 @@ export function DevicesModule() {
                 </div>
               </dl>
 
-              {/* Demo Capability Controls */}
+              {/* Controls */}
               <div className="space-y-4">
-                <p className="text-xs font-semibold text-slate-900">Demo Controls (local UI state only)</p>
+                <p className="text-xs font-semibold text-slate-900">Controls</p>
                 {!canControlDevice(activeRole, selectedDevice) && (
                   <p className="text-xs text-amber-700">
-                    Controls are restricted for the simulated {activeRole} role.
+                    {selectedDevice.capabilities.length ? `Your role (${activeRole}) can view this device but not control it.` : 'This device type cannot be controlled.'}
                   </p>
                 )}
-                {selectedDevice.status === 'Offline' && (
+                {selectedDevice.status !== 'Online' && (
                   <p className="text-xs text-rose-700">
-                    Device is offline in sample data. Controls are disabled until reconnected.
+                    This device is {selectedDevice.status.toLowerCase()}, so it cannot receive commands.
                   </p>
                 )}
 
@@ -519,10 +391,10 @@ export function DevicesModule() {
                     <span className="text-slate-700 font-medium">Power Switch</span>
                     <ToggleSwitch
                       checked={selectedDevice.state.powerOn}
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
+                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status !== 'Online'}
                       label="Device power switch"
                       onChange={(next) =>
-                        applyDeviceControl(selectedDevice.id, { powerOn: next }, next ? 'POWER_ON' : 'POWER_OFF', next ? 'On' : 'Off')
+                        applyDeviceControl(selectedDevice.id, { powerOn: next })
                       }
                     />
                   </div>
@@ -540,34 +412,11 @@ export function DevicesModule() {
                       max={100}
                       step={5}
                       aria-label="Brightness slider"
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
+                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status !== 'Online'}
                       value={selectedDevice.state.brightness ?? 0}
                       onChange={(e) => {
                         const val = Number(e.target.value);
-                        applyDeviceControl(selectedDevice.id, { powerOn: val > 0, brightness: val }, 'SET_BRIGHTNESS', `${val}%`);
-                      }}
-                      className="w-full accent-teal-700"
-                    />
-                  </div>
-                )}
-
-                {selectedDevice.capabilities.includes('dimmer') && (
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">Dimmer / Position Level</span>
-                      <span className="font-mono tabular-nums text-slate-700">{selectedDevice.state.dimmerLevel ?? 0}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      aria-label="Dimmer level slider"
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
-                      value={selectedDevice.state.dimmerLevel ?? 0}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        applyDeviceControl(selectedDevice.id, { powerOn: val > 0, dimmerLevel: val }, 'SET_DIMMER', `${val}%`);
+                        applyDeviceControl(selectedDevice.id, { powerOn: val > 0, brightness: val });
                       }}
                       className="w-full accent-teal-700"
                     />
@@ -579,69 +428,26 @@ export function DevicesModule() {
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-700 font-medium">Target Temperature</span>
                       <span className="font-mono tabular-nums text-slate-700">
-                        {selectedDevice.state.targetTempC ?? 21}°C (current {selectedDevice.state.currentTempC ?? 20}°C)
+                        {selectedDevice.state.targetTempC ?? 24}°C 
                       </span>
                     </div>
                     <input
                       type="range"
-                      min={15}
-                      max={28}
-                      step={0.5}
+                      min={16}
+                      max={30}
+                      step={1}
                       aria-label="Thermostat target temperature"
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
-                      value={selectedDevice.state.targetTempC ?? 21}
+                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status !== 'Online'}
+                      value={selectedDevice.state.targetTempC ?? 24}
                       onChange={(e) => {
                         const val = Number(e.target.value);
-                        applyDeviceControl(selectedDevice.id, { powerOn: true, targetTempC: val }, 'SET_TEMP', `${val}°C`);
+                        applyDeviceControl(selectedDevice.id, { powerOn: true, targetTempC: val });
                       }}
                       className="w-full accent-teal-700"
                     />
                   </div>
                 )}
 
-                {selectedDevice.capabilities.includes('ev_current') && (
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">Charging Current</span>
-                      <span className="font-mono tabular-nums text-slate-700">{selectedDevice.state.evCurrentAmps ?? 16} A</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={6}
-                      max={32}
-                      step={2}
-                      aria-label="EV charging current slider"
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
-                      value={selectedDevice.state.evCurrentAmps ?? 16}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        applyDeviceControl(selectedDevice.id, { evCurrentAmps: val }, 'SET_CURRENT', `${val} A`);
-                      }}
-                      className="w-full accent-teal-700"
-                    />
-                  </div>
-                )}
-
-                {selectedDevice.capabilities.includes('lock') && (
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 font-medium">Deadbolt State</span>
-                    <Button
-                      size="sm"
-                      variant={selectedDevice.state.locked ? 'secondary' : 'primary'}
-                      disabled={!canControlDevice(activeRole, selectedDevice) || selectedDevice.status === 'Offline'}
-                      onClick={() =>
-                        applyDeviceControl(
-                          selectedDevice.id,
-                          { locked: !selectedDevice.state.locked },
-                          !selectedDevice.state.locked ? 'LOCK' : 'UNLOCK',
-                          !selectedDevice.state.locked ? 'Locked' : 'Unlocked'
-                        )
-                      }
-                    >
-                      {selectedDevice.state.locked ? 'Unlock Door (Demo)' : 'Lock Door (Demo)'}
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {/* Recent State History */}
@@ -663,15 +469,15 @@ export function DevicesModule() {
 
               {/* Energy Readings Summary */}
               <div className="pt-4 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-900 mb-2">Sample Energy Readings</p>
+                <p className="text-xs font-semibold text-slate-900 mb-2">Latest energy readings</p>
                 {detailReadings.length === 0 ? (
                   <p className="text-xs text-slate-500">No energy readings logged for this device.</p>
                 ) : (
                   <ul className="space-y-1.5 text-xs font-mono tabular-nums">
                     {detailReadings.slice(0, 4).map((r) => (
                       <li key={r.id} className="flex justify-between">
-                        <span className="text-slate-500 font-sans capitalize">{r.bucket}</span>
-                        <span className="text-slate-800">{formatKwh(r.energyKwh)} · ${r.costUsd.toFixed(2)}</span>
+                        <span className="text-slate-500">{r.timestamp.slice(5)}</span>
+                        <span className="text-slate-800">{formatKwh(r.energyKwh)}</span>
                       </li>
                     ))}
                   </ul>
@@ -697,8 +503,7 @@ export function DevicesModule() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? 'Edit Device' : 'Register Demo Device'}
-        subtitle="Changes are saved locally in browser storage."
+        title={editing ? 'Edit Device' : 'Register Device'}
       >
         <form onSubmit={saveDevice} className="space-y-4">
           <Field label="Device Name">
@@ -710,91 +515,23 @@ export function DevicesModule() {
               placeholder="e.g., Patio String Lights"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Manufacturer">
-              <input
-                type="text"
-                className={inputClass}
-                value={form.manufacturer}
-                onChange={(e) => setForm({ ...form, manufacturer: e.target.value })}
-              />
-            </Field>
+          <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Model">
-              <input
-                type="text"
-                className={inputClass}
-                value={form.model}
-                onChange={(e) => setForm({ ...form, model: e.target.value })}
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Device Type">
-              <select
-                className={inputClass}
-                value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value as DeviceType })}
-              >
-                {DEVICE_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
+              <select className={inputClass} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>
+                {models.map((m) => <option key={modelKey(m)} value={modelKey(m)}>{m.manufacturer} {m.model} ({Number(m.power_rating)} W)</option>)}
               </select>
             </Field>
-            <Field label="Connection Status">
-              <select
-                className={inputClass}
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as ConnectionStatus })}
-              >
-                <option value="Online">Online</option>
-                <option value="Degraded">Degraded</option>
-                <option value="Offline">Offline</option>
+            <Field label="Serial number"><input className={inputClass} maxLength={100} value={form.serial} onChange={(e) => setForm({ ...form, serial: e.target.value })} /></Field>
+            <Field label="Room">
+              <select className={inputClass} value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
+                <option value="">No room</option>
+                {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Assigned Room">
-              <select
-                className={inputClass}
-                value={form.roomId}
-                onChange={(e) => setForm({ ...form, roomId: e.target.value })}
-              >
-                <option value="">Unassigned</option>
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
+            <Field label="Status">
+              <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ConnectionStatus })}><option>Online</option><option>Offline</option><option>Faulty</option></select>
             </Field>
-            <Field label="Connected Hub">
-              <select
-                className={inputClass}
-                value={form.hubId}
-                onChange={(e) => setForm({ ...form, hubId: e.target.value })}
-              >
-                {hubs.map((h) => (
-                  <option key={h.id} value={h.id}>{h.name} ({h.protocol})</option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Rated Power (W)">
-              <input
-                type="number"
-                min={1}
-                className={inputClass}
-                value={form.ratedPowerWatts}
-                onChange={(e) => setForm({ ...form, ratedPowerWatts: e.target.value })}
-              />
-            </Field>
-            <Field label="Firmware Version">
-              <input
-                type="text"
-                className={inputClass}
-                value={form.firmwareVersion}
-                onChange={(e) => setForm({ ...form, firmwareVersion: e.target.value })}
-              />
-            </Field>
+            <Field label="Firmware version"><input className={inputClass} maxLength={80} value={form.firmwareVersion} onChange={(e) => setForm({ ...form, firmwareVersion: e.target.value })} /></Field>
           </div>
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
@@ -807,7 +544,7 @@ export function DevicesModule() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Remove device?"
-        message={`Remove "${deleteTarget?.name}" from the local demo inventory?`}
+        message={`Remove "${deleteTarget?.name}" ? Devices with readings or command history cannot be removed.`}
         confirmLabel="Remove"
         destructive
         onCancel={() => setDeleteTarget(null)}

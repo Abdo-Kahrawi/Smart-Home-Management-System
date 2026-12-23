@@ -1,25 +1,33 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SHEMS database queries</title>
+<title>SHEMS query catalog</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('shems_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <style>
-body{font:16px system-ui,sans-serif;max-width:860px;margin:auto;padding:24px;background:#f5f8f7;color:#15302a}
-button{display:block;width:100%;text-align:left;padding:10px;margin:4px 0;border:1px solid #bfd0ca;background:#fff;color:inherit;cursor:pointer}
-pre{white-space:pre-wrap;background:#15302a;color:#e8f2ee;padding:12px}
-#out{overflow-x:auto}td,th{border:1px solid #bfd0ca;padding:6px 12px;background:#fff;text-align:left}table{border-collapse:collapse}
+:root{--bg:#f3f7f6;--card:#fff;--line:#d6e0dd;--ink:#10231f;--soft:#425653;--action:#0b6e62;--tint:#e4f4f0}
+[data-theme=dark]{color-scheme:dark;--bg:#0c1614;--card:#14211f;--line:#293d39;--ink:#eff5f3;--soft:#b3c4c0;--action:#52c7b4;--tint:#14352f}
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+main{max-width:1200px;margin:auto;padding:24px 16px}a{color:var(--action)}h1{margin:.5rem 0 0}p{color:var(--soft)}
+.cols{display:grid;gap:24px;margin-top:20px}@media(min-width:900px){.cols{grid-template-columns:360px 1fr}#list{max-height:75vh;overflow:auto}}
+.cols>*{min-width:0}button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--tint)}#list{border:1px solid var(--line);border-radius:10px;background:var(--card)}#list p{padding:0 12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d2b27;color:#dbeae6;padding:16px;border-radius:10px;font-size:13px;margin:0}
+#out{overflow-x:auto}table{border-collapse:collapse;font-size:14px}td,th{border:1px solid var(--line);padding:6px 12px;background:var(--card);text-align:left}
+:focus-visible{outline:2px solid var(--action);outline-offset:-2px}
 </style>
-<a href="/">Back to the dashboard</a><h1>Database queries</h1><p>Choose one of the 36 relational algebra queries to run on PostgreSQL.</p>
-<div id="list"></div><pre id="sql">No query selected</pre><div id="out"></div>
+<main><a href="/">Back to SHEMS</a><h1>Query catalog</h1><p>The 36 relational algebra queries, run as SELECT statements on the original sample database.</p>
+<div class="cols"><div id="list"></div><div><pre id="sql">Choose a query to see its SQL and result.</pre><div id="out" role="status"></div></div></div></main>
 <script>
 const $=id=>document.getElementById(id);
 const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
-async function get(url){const r=await fetch(url);const d=await r.json();if(!r.ok)throw Error(d.error);return d}
-get('/api/queries').then(qs=>qs.forEach((q,i)=>{const b=el('button',q.title+' (expected '+q.expectedRows+' rows)');b.onclick=async()=>{
+async function get(url){const r=await fetch(url);if(r.status===401){location.href='/';throw Error('Sign in first.')}const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+get('/api/queries').then(qs=>qs.forEach((q,i)=>{const b=el('button',q.title);b.onclick=async()=>{
+  document.querySelectorAll('#list button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   $('sql').textContent=q.sql;$('out').textContent='Running';
   try{const rows=await get('/api/queries/'+i);
-    const summary=el('p','Rows returned: '+rows.length+' · Expected for sample data: '+q.expectedRows);
+    const summary=el('p',rows.length+' rows returned, '+q.expectedRows+' expected');
     if(!rows.length){$('out').replaceChildren(summary);return}
     const t=el('table','');const h=t.insertRow();Object.keys(rows[0]).forEach(k=>h.append(el('th',k)));
     rows.forEach(r=>{const tr=t.insertRow();Object.values(r).forEach(v=>tr.append(el('td',v??'NULL')))});
     $('out').replaceChildren(summary,t);
-  }catch(e){$('out').textContent='Query failed: '+e.message+'. Check that PostgreSQL is running and .env is correct.'}
-};$('list').append(b)})).catch(()=>$('list').textContent='Start the server with npm start, then open this page from it.');
+  }catch(e){$('out').textContent='Query failed: '+e.message}
+};$('list').append(b)})).catch(e=>$('list').replaceChildren(el('p',e.message)));
 </script></html>

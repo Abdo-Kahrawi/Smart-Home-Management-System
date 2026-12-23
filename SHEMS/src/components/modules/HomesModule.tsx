@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { createId } from '../../lib/format';
+import { api, messageOf, RecordOp, Statement } from '../../lib/api';
 import { getPermissions } from '../../lib/permissions';
 import { Floor, Home, Room, Zone } from '../../types/shems';
 import {
@@ -18,8 +18,11 @@ import {
 
 type SpaceTab = 'floors' | 'zones' | 'homes';
 
+const EMPTY_HOME = { name: '', address: '', homeType: 'Residential', status: 'Active', city: '', postalCode: '', country: 'Egypt' };
+const ROOM_TYPES = ['Living Room', 'Kitchen', 'Bedroom', 'Study', 'Bathroom', 'Hallway', 'Utility', 'Outdoor'];
+
 export function HomesModule() {
-  const { db, selectedHome, selectHome, activeRole, updateDb, addAuditLog, notify } = useShems();
+  const { db, selectedHome, account, selectHome, activeRole, saveRecords, reload, logSql, notify } = useShems();
   const perms = getPermissions(activeRole);
   const [tab, setTab] = useState<SpaceTab>('floors');
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
@@ -29,12 +32,12 @@ export function HomesModule() {
   const [floorModal, setFloorModal] = useState<{ open: boolean; editing: Floor | null }>({ open: false, editing: null });
   const [roomModal, setRoomModal] = useState<{ open: boolean; editing: Room | null }>({ open: false, editing: null });
   const [zoneModal, setZoneModal] = useState<{ open: boolean; editing: Zone | null }>({ open: false, editing: null });
-  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'floor' | 'room' | 'zone' | 'home'; id: string; name: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'floor' | 'room' | 'zone'; id: string; name: string } | null>(null);
 
   // Form states
-  const [homeForm, setHomeForm] = useState({ name: '', address: '', areaSqm: '180', occupants: '2' });
+  const [homeForm, setHomeForm] = useState(EMPTY_HOME);
   const [floorForm, setFloorForm] = useState({ name: '', level: '1' });
-  const [roomForm, setRoomForm] = useState({ name: '', floorId: '', roomType: 'Living', areaSqm: '20' });
+  const [roomForm, setRoomForm] = useState({ name: '', floorId: '', roomType: 'Living Room' });
   const [zoneForm, setZoneForm] = useState<{ name: string; description: string; roomIds: string[] }>({ name: '', description: '', roomIds: [] });
   const [formError, setFormError] = useState('');
 
@@ -53,117 +56,70 @@ export function HomesModule() {
 
   const openHomeModal = (editing: Home | null = null) => {
     setFormError('');
-    setHomeForm(
-      editing
-        ? { name: editing.name, address: editing.address, areaSqm: String(editing.areaSqm), occupants: String(editing.occupants) }
-        : { name: '', address: '', areaSqm: '160', occupants: '2' }
-    );
+    setHomeForm(editing ? { ...EMPTY_HOME, name: editing.name, address: editing.street, homeType: editing.homeType, status: editing.status } : EMPTY_HOME);
     setHomeModal({ open: true, editing });
   };
 
-  const saveHome = (e: React.FormEvent) => {
+  const saveHome = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!homeForm.name.trim() || !homeForm.address.trim()) {
-      setFormError('Home name and address are required.');
+    const { editing } = homeModal;
+    if (editing) {
+      const values = { home_name: homeForm.name.trim(), address: homeForm.address.trim(), home_type: homeForm.homeType, status: homeForm.status };
+      if (await saveRecords('Home updated', [{ type: 'update', table: 'home', key: { home_id: editing.id }, values }], `Updated ${values.home_name}.`, editing.id)) setHomeModal({ open: false, editing: null });
       return;
     }
-    const area = Math.max(10, Number(homeForm.areaSqm) || 120);
-    const occ = Math.max(1, Number(homeForm.occupants) || 1);
-    if (homeModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        homes: prev.homes.map((h) =>
-          h.id === homeModal.editing!.id ? { ...h, name: homeForm.name.trim(), address: homeForm.address.trim(), areaSqm: area, occupants: occ } : h
-        ),
-      }));
-      addAuditLog({ actionType: 'Home Updated', entity: homeForm.name.trim(), details: 'Updated home profile', status: 'Success' });
-      notify(`Updated home "${homeForm.name.trim()}".`);
-    } else {
-      const newId = createId('home');
-      const newHome: Home = {
-        id: newId,
-        name: homeForm.name.trim(),
-        address: homeForm.address.trim(),
-        timezone: 'America/Los_Angeles',
-        areaSqm: area,
-        occupants: occ,
-        currency: 'USD',
-        utilityAccountId: db.utilityAccounts[0]?.id ?? 'util-pacific',
-        createdAt: new Date().toISOString().slice(0, 10),
-      };
-      updateDb((prev) => ({
-        ...prev,
-        homes: [...prev.homes, newHome],
-        selectedHomeId: newId,
-        memberships: [
-          ...prev.memberships,
-          { id: createId('mem'), homeId: newId, userId: prev.activeUserId, role: 'Owner', scopeNote: 'Created in demo', joinedAt: newHome.createdAt },
-        ],
-      }));
-      addAuditLog({ homeId: newId, actionType: 'Home Created', entity: newHome.name, details: 'Added demo home', status: 'Success' });
-      notify(`Added home "${newHome.name}".`);
+    try {
+      const { homeId, statements } = await api<{ homeId: string; statements: Statement[] }>('/homes', homeForm);
+      logSql('Home created', statements);
+      setHomeModal({ open: false, editing: null });
+      await reload();
+      selectHome(homeId);
+      notify(`Added ${homeForm.name.trim()}. You are its owner.`);
+    } catch (error) {
+      setFormError(messageOf(error));
     }
-    setHomeModal({ open: false, editing: null });
   };
 
   const openFloorModal = (editing: Floor | null = null) => {
     setFormError('');
-    setFloorForm(editing ? { name: editing.name, level: String(editing.level) } : { name: '', level: String(floors.length + 1) });
+    setFloorForm(editing ? { name: editing.name, level: String(editing.level) } : { name: '', level: String(Math.max(-1, ...floors.map((f) => f.level)) + 1) });
     setFloorModal({ open: true, editing });
   };
 
-  const saveFloor = (e: React.FormEvent) => {
+  const saveFloor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!floorForm.name.trim()) {
-      setFormError('Floor name is required.');
+    if (!floorForm.name.trim() || !/^-?\d+$/.test(floorForm.level)) {
+      setFormError('Enter a floor name and a whole number for the level.');
       return;
     }
-    const level = Number(floorForm.level);
-    if (floorModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        floors: prev.floors.map((f) => (f.id === floorModal.editing!.id ? { ...f, name: floorForm.name.trim(), level } : f)),
-      }));
-      notify(`Updated floor "${floorForm.name.trim()}".`);
-    } else {
-      const f: Floor = { id: createId('fl'), homeId: selectedHome.id, name: floorForm.name.trim(), level };
-      updateDb((prev) => ({ ...prev, floors: [...prev.floors, f] }));
-      notify(`Added floor "${f.name}".`);
-    }
-    setFloorModal({ open: false, editing: null });
+    const values = { floor_name: floorForm.name.trim(), floor_number: Number(floorForm.level) };
+    const saved = floorModal.editing
+      ? await saveRecords('Floor updated', [{ type: 'update', table: 'floor', key: { floor_id: floorModal.editing.id }, values }], `Updated ${values.floor_name}.`)
+      : await saveRecords('Floor added', [{ type: 'insert', table: 'floor', values: { ...values, home_id: selectedHome.id } }], `Added ${values.floor_name}.`);
+    if (saved) setFloorModal({ open: false, editing: null });
   };
 
   const openRoomModal = (editing: Room | null = null, defaultFloorId?: string) => {
     setFormError('');
     setRoomForm(
       editing
-        ? { name: editing.name, floorId: editing.floorId, roomType: editing.roomType, areaSqm: String(editing.areaSqm) }
-        : { name: '', floorId: defaultFloorId ?? floors[0]?.id ?? '', roomType: 'Living', areaSqm: '20' }
+        ? { name: editing.name, floorId: editing.floorId, roomType: editing.roomType }
+        : { name: '', floorId: defaultFloorId ?? floors[0]?.id ?? '', roomType: 'Living Room' }
     );
     setRoomModal({ open: true, editing });
   };
 
-  const saveRoom = (e: React.FormEvent) => {
+  const saveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!roomForm.name.trim() || !roomForm.floorId) {
       setFormError('Room name and floor are required.');
       return;
     }
-    const areaSqm = Math.max(2, Number(roomForm.areaSqm) || 15);
-    if (roomModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        rooms: prev.rooms.map((r) =>
-          r.id === roomModal.editing!.id ? { ...r, name: roomForm.name.trim(), floorId: roomForm.floorId, roomType: roomForm.roomType, areaSqm } : r
-        ),
-      }));
-      notify(`Updated room "${roomForm.name.trim()}".`);
-    } else {
-      const rm: Room = { id: createId('rm'), homeId: selectedHome.id, floorId: roomForm.floorId, name: roomForm.name.trim(), roomType: roomForm.roomType, areaSqm };
-      updateDb((prev) => ({ ...prev, rooms: [...prev.rooms, rm] }));
-      notify(`Added room "${rm.name}".`);
-    }
-    setRoomModal({ open: false, editing: null });
+    const values = { room_name: roomForm.name.trim(), room_type: roomForm.roomType, floor_id: roomForm.floorId };
+    const saved = roomModal.editing
+      ? await saveRecords('Room updated', [{ type: 'update', table: 'room', key: { room_id: roomModal.editing.id }, values }], `Updated ${values.room_name}.`)
+      : await saveRecords('Room added', [{ type: 'insert', table: 'room', values: { ...values, status: 'Active' } }], `Added ${values.room_name}.`);
+    if (saved) setRoomModal({ open: false, editing: null });
   };
 
   const openZoneModal = (editing: Zone | null = null) => {
@@ -176,72 +132,31 @@ export function HomesModule() {
     setZoneModal({ open: true, editing });
   };
 
-  const saveZone = (e: React.FormEvent) => {
+  const saveZone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!zoneForm.name.trim()) {
       setFormError('Zone name is required.');
       return;
     }
-    if (zoneModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        zones: prev.zones.map((z) =>
-          z.id === zoneModal.editing!.id
-            ? { ...z, name: zoneForm.name.trim(), description: zoneForm.description.trim(), roomIds: zoneForm.roomIds }
-            : z
-        ),
-      }));
-      notify(`Updated zone "${zoneForm.name.trim()}".`);
-    } else {
-      const z: Zone = {
-        id: createId('zn'),
-        homeId: selectedHome.id,
-        name: zoneForm.name.trim(),
-        description: zoneForm.description.trim(),
-        roomIds: zoneForm.roomIds,
-      };
-      updateDb((prev) => ({ ...prev, zones: [...prev.zones, z] }));
-      setSelectedZoneId(z.id);
-      notify(`Added zone "${z.name}".`);
-    }
-    setZoneModal({ open: false, editing: null });
+    const { editing } = zoneModal;
+    const values = { zone_name: zoneForm.name.trim(), description: zoneForm.description.trim() };
+    const zoneId = editing ? editing.id : { ref: 0, column: 'zone_id' };
+    const links: RecordOp[] = zoneForm.roomIds.map((id) => ({ type: 'insert', table: 'zone_room', values: { zone_id: zoneId, room_id: id } }));
+    const saved = await saveRecords(editing ? 'Zone updated' : 'Zone added', editing
+      ? [{ type: 'update', table: 'zone', key: { zone_id: editing.id }, values }, { type: 'delete', table: 'zone_room', key: { zone_id: editing.id }, optional: true }, ...links]
+      : [{ type: 'insert', table: 'zone', values: { ...values, home_id: selectedHome.id } }, ...links], `Saved ${values.zone_name}.`);
+    if (saved) setZoneModal({ open: false, editing: null });
   };
 
-  const executeDelete = () => {
+  const executeDelete = async () => {
     if (!confirmDelete) return;
-    if (confirmDelete.kind === 'floor') {
-      updateDb((prev) => ({
-        ...prev,
-        floors: prev.floors.filter((f) => f.id !== confirmDelete.id),
-        rooms: prev.rooms.filter((r) => r.floorId !== confirmDelete.id),
-      }));
-      notify(`Deleted floor "${confirmDelete.name}".`);
-    } else if (confirmDelete.kind === 'room') {
-      updateDb((prev) => ({
-        ...prev,
-        rooms: prev.rooms.filter((r) => r.id !== confirmDelete.id),
-        zones: prev.zones.map((z) => ({ ...z, roomIds: z.roomIds.filter((rid) => rid !== confirmDelete.id) })),
-        devices: prev.devices.map((d) => (d.roomId === confirmDelete.id ? { ...d, roomId: null } : d)),
-      }));
-      notify(`Deleted room "${confirmDelete.name}".`);
-    } else if (confirmDelete.kind === 'zone') {
-      updateDb((prev) => ({
-        ...prev,
-        zones: prev.zones.filter((z) => z.id !== confirmDelete.id),
-      }));
-      if (selectedZoneId === confirmDelete.id) setSelectedZoneId(null);
-      notify(`Deleted zone "${confirmDelete.name}".`);
-    } else if (confirmDelete.kind === 'home' && db.homes.length > 1) {
-      updateDb((prev) => {
-        const remaining = prev.homes.filter((h) => h.id !== confirmDelete.id);
-        return {
-          ...prev,
-          homes: remaining,
-          selectedHomeId: prev.selectedHomeId === confirmDelete.id ? remaining[0].id : prev.selectedHomeId,
-        };
-      });
-      notify(`Deleted home "${confirmDelete.name}".`);
-    }
+    const { kind, id, name } = confirmDelete;
+    const ops: Record<typeof kind, RecordOp[]> = {
+      floor: [{ type: 'delete', table: 'floor', key: { floor_id: id } }],
+      room: [{ type: 'delete', table: 'zone_room', key: { room_id: id }, optional: true }, { type: 'delete', table: 'room', key: { room_id: id } }],
+      zone: [{ type: 'delete', table: 'zone_room', key: { zone_id: id }, optional: true }, { type: 'delete', table: 'zone', key: { zone_id: id } }],
+    };
+    await saveRecords(`${kind[0].toUpperCase()}${kind.slice(1)} deleted`, ops[kind], `Deleted ${name}.`);
     setConfirmDelete(null);
   };
 
@@ -362,7 +277,6 @@ export function HomesModule() {
                           <tr>
                             <th className="text-left font-medium px-5 py-2.5">Room</th>
                             <th className="text-left font-medium px-4 py-2.5">Type</th>
-                            <th className="text-right font-medium px-4 py-2.5">Area</th>
                             <th className="text-left font-medium px-4 py-2.5">Assigned Zones</th>
                             <th className="text-right font-medium px-4 py-2.5">Devices</th>
                             {perms.canManageSpaces && <th className="text-right font-medium px-5 py-2.5">Actions</th>}
@@ -376,7 +290,6 @@ export function HomesModule() {
                               <tr key={room.id} className="hover:bg-slate-50/70">
                                 <td className="px-5 py-3 font-medium text-slate-900">{room.name}</td>
                                 <td className="px-4 py-3 text-slate-600">{room.roomType}</td>
-                                <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{room.areaSqm} m²</td>
                                 <td className="px-4 py-3 text-xs text-slate-600">
                                   {roomZones.length > 0 ? roomZones.map((z) => z.name).join(' · ') : 'Unzoned'}
                                 </td>
@@ -476,7 +389,7 @@ export function HomesModule() {
                               <li key={rm.id} className="py-2 flex items-center justify-between gap-2">
                                 <span className="font-medium text-slate-800">{rm.name}</span>
                                 <span className="text-slate-500">
-                                  {fl?.name ?? 'Floor'} · {rm.areaSqm} m² · {devCount} devices
+                                  {fl?.name ?? 'Floor'} · {devCount} devices
                                 </span>
                               </li>
                             );
@@ -493,15 +406,14 @@ export function HomesModule() {
       )}
 
       {tab === 'homes' && (
-        <Panel noPadding title="Registered Homes" subtitle="Switch between homes or edit demo property details">
+        <Panel noPadding title="Registered Homes" subtitle="Homes where you are a member">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="text-left font-medium px-5 py-2.5">Home Name</th>
                   <th className="text-left font-medium px-4 py-2.5">Address</th>
-                  <th className="text-right font-medium px-4 py-2.5">Area</th>
-                  <th className="text-right font-medium px-4 py-2.5">Occupants</th>
+                  <th className="text-right font-medium px-4 py-2.5">Type</th>
                   <th className="text-right font-medium px-4 py-2.5">Devices</th>
                   <th className="text-right font-medium px-5 py-2.5">Actions</th>
                 </tr>
@@ -513,12 +425,11 @@ export function HomesModule() {
                   return (
                     <tr key={home.id} className={active ? 'bg-teal-50/40' : 'hover:bg-slate-50/70'}>
                       <td className="px-5 py-3 font-medium text-slate-900">
-                        {home.name}
+                        {home.name}{home.status === 'Inactive' && <span className="ml-2 text-xs text-slate-500 font-normal">Inactive</span>}
                         {active && <span className="ml-2 text-xs text-teal-700 font-normal">Selected</span>}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{home.address}</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{home.areaSqm} m²</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{home.occupants}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{home.homeType}</td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">{devCount}</td>
                       <td className="px-5 py-3 text-right whitespace-nowrap">
                         {!active && (
@@ -530,7 +441,7 @@ export function HomesModule() {
                             Select
                           </button>
                         )}
-                        {perms.canManageSpaces && (
+                        {db.memberships.some((m) => m.homeId === home.id && m.userId === account.id && m.role === 'Owner') && (
                           <>
                             <button
                               type="button"
@@ -539,15 +450,6 @@ export function HomesModule() {
                             >
                               Edit
                             </button>
-                            {db.homes.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDelete({ kind: 'home', id: home.id, name: home.name })}
-                                className="text-xs font-medium text-rose-600 hover:underline"
-                              >
-                                Delete
-                              </button>
-                            )}
                           </>
                         )}
                       </td>
@@ -564,46 +466,44 @@ export function HomesModule() {
       <Modal
         open={homeModal.open}
         onClose={() => setHomeModal({ open: false, editing: null })}
-        title={homeModal.editing ? 'Edit Home' : 'Add Home (Demo)'}
+        title={homeModal.editing ? 'Edit Home' : 'Add Home'}
       >
         <form onSubmit={saveHome} className="space-y-4">
           <Field label="Home Name" error={formError && !homeForm.name.trim() ? formError : undefined}>
             <input
               type="text"
               className={inputClass}
+              required
               value={homeForm.name}
               onChange={(e) => setHomeForm({ ...homeForm, name: e.target.value })}
-              placeholder="e.g., Oak Creek Cottage"
+              placeholder="e.g., Family House"
             />
           </Field>
           <Field label="Address">
             <input
               type="text"
               className={inputClass}
+              required
               value={homeForm.address}
               onChange={(e) => setHomeForm({ ...homeForm, address: e.target.value })}
-              placeholder="e.g., 210 Oak Creek Rd"
+              placeholder="e.g., 12 Tahrir Street"
             />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Floor Area (m²)">
-              <input
-                type="number"
-                min={10}
-                className={inputClass}
-                value={homeForm.areaSqm}
-                onChange={(e) => setHomeForm({ ...homeForm, areaSqm: e.target.value })}
-              />
+            <Field label="Type">
+              <select className={inputClass} value={homeForm.homeType} onChange={(e) => setHomeForm({ ...homeForm, homeType: e.target.value })}><option>Residential</option><option>Commercial</option></select>
             </Field>
-            <Field label="Occupants">
-              <input
-                type="number"
-                min={1}
-                className={inputClass}
-                value={homeForm.occupants}
-                onChange={(e) => setHomeForm({ ...homeForm, occupants: e.target.value })}
-              />
-            </Field>
+            {homeModal.editing ? (
+              <Field label="Status">
+                <select className={inputClass} value={homeForm.status} onChange={(e) => setHomeForm({ ...homeForm, status: e.target.value })}><option>Active</option><option>Inactive</option></select>
+              </Field>
+            ) : (
+              (['city', 'postalCode', 'country'] as const).map((key) => (
+                <Field key={key} label={{ city: 'City', postalCode: 'Postal code', country: 'Country' }[key]}>
+                  <input required className={inputClass} value={homeForm[key]} onChange={(e) => setHomeForm({ ...homeForm, [key]: e.target.value })} />
+                </Field>
+              ))
+            )}
           </div>
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
@@ -679,19 +579,10 @@ export function HomesModule() {
                 value={roomForm.roomType}
                 onChange={(e) => setRoomForm({ ...roomForm, roomType: e.target.value })}
               >
-                {['Living', 'Kitchen', 'Bedroom', 'Office', 'Utility', 'Hallway', 'Bathroom'].map((rt) => (
+                {(ROOM_TYPES.includes(roomForm.roomType) ? ROOM_TYPES : [roomForm.roomType, ...ROOM_TYPES]).map((rt) => (
                   <option key={rt} value={rt}>{rt}</option>
                 ))}
               </select>
-            </Field>
-            <Field label="Area (m²)">
-              <input
-                type="number"
-                min={2}
-                className={inputClass}
-                value={roomForm.areaSqm}
-                onChange={(e) => setRoomForm({ ...roomForm, areaSqm: e.target.value })}
-              />
             </Field>
           </div>
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
@@ -758,7 +649,7 @@ export function HomesModule() {
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         title={`Delete ${confirmDelete?.kind ?? 'item'}?`}
-        message={`Are you sure you want to remove "${confirmDelete?.name}" from local demo data?`}
+        message={`Delete "${confirmDelete?.name}"? This cannot be undone.`}
         confirmLabel="Delete"
         destructive
         onCancel={() => setConfirmDelete(null)}

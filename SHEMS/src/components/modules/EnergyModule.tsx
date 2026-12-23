@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
 import { exportToCsv, formatCurrency, formatKwh, formatPower } from '../../lib/format';
+import { getPermissions } from '../../lib/permissions';
 import { HorizontalShareList, SimpleBarChart } from '../ui/Charts';
 import { Button, EmptyState, PageHeader, Panel, SegmentedTabs, StatusText } from '../ui/Primitives';
 
@@ -9,7 +10,8 @@ type TimeRange = 'today' | 'week' | 'month';
 type BreakdownView = 'time' | 'room' | 'device';
 
 export function EnergyModule() {
-  const { db, selectedHome, notify } = useShems();
+  const { db, selectedHome, activeRole, notify } = useShems();
+  const showCost = getPermissions(activeRole).canViewBilling;
   const [range, setRange] = useState<TimeRange>('today');
   const [view, setView] = useState<BreakdownView>('time');
   const [roomFilter, setRoomFilter] = useState('all');
@@ -42,10 +44,10 @@ export function EnergyModule() {
       .map(([roomId, val]) => ({
         label: rooms.find((rm) => rm.id === roomId)?.name ?? 'Unassigned',
         value: val.kwh,
-        secondaryText: formatCurrency(val.cost),
+        secondaryText: showCost ? formatCurrency(val.cost) : undefined,
       }))
       .sort((a, b) => b.value - a.value);
-  }, [readings, rooms]);
+  }, [readings, rooms, showCost]);
 
   const byDevice = useMemo(() => {
     const map = new Map<string, { kwh: number; cost: number }>();
@@ -60,11 +62,11 @@ export function EnergyModule() {
           label: dev?.name ?? deviceId,
           sublabel: dev?.type,
           value: val.kwh,
-          secondaryText: formatCurrency(val.cost),
+          secondaryText: showCost ? formatCurrency(val.cost) : undefined,
         };
       })
       .sort((a, b) => b.value - a.value);
-  }, [readings, devices]);
+  }, [readings, devices, showCost]);
 
   const chartSeries = useMemo(() => {
     if (view === 'room') {
@@ -73,11 +75,12 @@ export function EnergyModule() {
     if (view === 'device') {
       return byDevice.slice(0, 8).map((d) => ({ label: d.label, value: d.value, tooltip: d.secondaryText }));
     }
-    return readings.map((r) => ({
-      label: r.timestamp.slice(range === 'today' ? 11 : 5, range === 'today' ? 16 : 10),
-      value: r.energyKwh,
-      tooltip: `${devices.find((d) => d.id === r.deviceId)?.name ?? r.deviceId} · ${formatCurrency(r.costUsd)}`,
-    }));
+    const totals = new Map<string, number>();
+    for (const r of readings) {
+      const label = range === 'today' ? r.timestamp.slice(11, 16) : r.timestamp.slice(5, 10);
+      totals.set(label, (totals.get(label) ?? 0) + r.energyKwh);
+    }
+    return Array.from(totals, ([label, value]) => ({ label, value, tooltip: undefined }));
   }, [view, byRoom, byDevice, readings, devices, range]);
 
   const handleExportCsv = () => {
@@ -85,25 +88,25 @@ export function EnergyModule() {
       notify('No readings to export for the current filters.', 'warning');
       return;
     }
-    const headers = ['Timestamp', 'Period', 'Room', 'Device', 'Energy (kWh)', 'Avg Power (W)', 'Estimated Cost (USD)'];
+    const headers = ['Timestamp', 'Period', 'Room', 'Device', 'Energy (kWh)', 'Power (W)', ...(showCost ? ['Estimated cost (EGP)'] : [])];
     const rows = readings.map((r) => [
       r.timestamp,
       r.bucket,
       rooms.find((rm) => rm.id === r.roomId)?.name ?? 'Unassigned',
       devices.find((d) => d.id === r.deviceId)?.name ?? r.deviceId,
-      r.energyKwh.toFixed(2),
+      r.energyKwh.toFixed(4),
       r.avgPowerWatts,
-      r.costUsd.toFixed(2),
+      ...(showCost ? [r.costUsd.toFixed(2)] : []),
     ]);
     exportToCsv(`shems-energy-${selectedHome.id}-${range}.csv`, headers, rows);
-    notify(`Exported ${readings.length} sample readings to CSV.`);
+    notify(`Exported ${readings.length} readings to CSV.`);
   };
 
   return (
     <div>
       <PageHeader
         title="Energy Monitoring & Reports"
-        subtitle={`Analyze sample meter counters and energy readings for ${selectedHome.name}. CSV export runs locally in your browser.`}
+        subtitle={`Meters and device readings for ${selectedHome.name}.`}
         actions={
           <Button variant="primary" onClick={handleExportCsv}>
             <Download className="w-3.5 h-3.5" />
@@ -112,10 +115,9 @@ export function EnergyModule() {
         }
       />
 
-      {/* Meters strip */}
-      <div className="bg-white border border-slate-200 rounded-lg mb-6">
+      {meters.length > 0 && <div className="bg-white border border-slate-200 rounded-lg mb-6">
         <div className="px-5 py-3 border-b border-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900">Energy Meters (Demo Counters)</h2>
+          <h2 className="text-sm font-semibold text-slate-900">Energy meters</h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
           {meters.map((m) => (
@@ -128,18 +130,18 @@ export function EnergyModule() {
                 {m.latestReadingKwh.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh
               </p>
               <p className="mt-0.5 text-[11px] text-slate-500 font-mono">
-                {m.serialNumber} · {m.installLocation}
+                {m.serialNumber}, read {m.lastReadAt}
               </p>
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Filters & Chart */}
       <Panel
         className="mb-6"
         title="Consumption Analysis"
-        subtitle={`${formatKwh(totalKwh)} total · ${formatCurrency(totalCost)} estimated · ${formatPower(avgPower)} avg load (demo)`}
+        subtitle={`${formatKwh(totalKwh)} total${showCost ? ` · ${formatCurrency(totalCost)} estimated` : ''} · ${formatPower(avgPower)} average device load`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -158,9 +160,9 @@ export function EnergyModule() {
               value={range}
               onChange={setRange}
               options={[
-                { value: 'today', label: 'Today' },
-                { value: 'week', label: 'Week' },
-                { value: 'month', label: 'Month' },
+                { value: 'today', label: 'Latest day' },
+                { value: 'week', label: '7 days' },
+                { value: 'month', label: '30 days' },
               ]}
             />
             <SegmentedTabs
@@ -177,12 +179,12 @@ export function EnergyModule() {
         }
       >
         {chartSeries.length === 0 ? (
-          <EmptyState title="No readings for filter" description="Select another room or time range to inspect sample energy consumption." />
+          <EmptyState title="No readings for filter" description="Select another room or time range to see energy use." />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className="xl:col-span-2">
               <SimpleBarChart
-                title={`Energy Use (${view === 'time' ? 'Reading Entries' : view === 'room' ? 'By Room' : 'By Device'}, ${range})`}
+                title={`Energy use ${view === 'time' ? (range === 'today' ? 'by time' : 'by day') : view === 'room' ? 'by room' : 'by device'}`}
                 unit="kWh"
                 data={chartSeries}
                 primaryLabel="Energy"
@@ -204,9 +206,9 @@ export function EnergyModule() {
       </Panel>
 
       {/* Readings Table */}
-      <Panel title="Sample Energy Readings" subtitle="Schema entity: EnergyReading (linked to Device and Room)" noPadding>
+      <Panel title="Readings" noPadding>
         {readings.length === 0 ? (
-          <EmptyState title="No sample readings found" description="Try choosing All Rooms or another period." />
+          <EmptyState title="No readings found" description="Try choosing All Rooms or another period." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -217,7 +219,7 @@ export function EnergyModule() {
                   <th className="text-left font-medium px-4 py-2.5">Room</th>
                   <th className="text-right font-medium px-4 py-2.5">Avg Power</th>
                   <th className="text-right font-medium px-4 py-2.5">Energy</th>
-                  <th className="text-right font-medium px-5 py-2.5">Est. Cost (USD)</th>
+                  {showCost && <th className="text-right font-medium px-5 py-2.5">Est. cost</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -231,7 +233,7 @@ export function EnergyModule() {
                       <td className="px-4 py-2.5 text-slate-600 text-xs">{room?.name ?? 'Unassigned'}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums text-xs text-slate-700">{formatPower(r.avgPowerWatts)}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums text-xs text-slate-900 font-medium">{formatKwh(r.energyKwh)}</td>
-                      <td className="px-5 py-2.5 text-right font-mono tabular-nums text-xs text-slate-900">{formatCurrency(r.costUsd)}</td>
+                      {showCost && <td className="px-5 py-2.5 text-right font-mono tabular-nums text-xs text-slate-900">{formatCurrency(r.costUsd)}</td>}
                     </tr>
                   );
                 })}

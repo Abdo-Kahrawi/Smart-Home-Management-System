@@ -1,4 +1,4 @@
-export function formatCurrency(amount: number, currency: string = 'USD'): string {
+export function formatCurrency(amount: number, currency: string = 'EGP'): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
@@ -24,13 +24,19 @@ export function nowTimestamp(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export function today(): string {
+  return nowTimestamp().slice(0, 10);
+}
+
 export function createId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function exportToCsv(filename: string, headers: string[], rows: (string | number | boolean | null | undefined)[][]): void {
   const escape = (val: string | number | boolean | null | undefined) => {
-    const s = val === null || val === undefined ? '' : String(val);
+    let s = val === null || val === undefined ? '' : String(val);
+    // Text starting with these characters would run as a formula in Excel.
+    if (typeof val === 'string' && /^[=+\-@]/.test(s)) s = `'${s}`;
     if (s.includes(',') || s.includes('"') || s.includes('\n')) {
       return `"${s.replace(/"/g, '""')}"`;
     }

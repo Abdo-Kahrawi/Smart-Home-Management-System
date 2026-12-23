@@ -21,7 +21,9 @@ test('loads exactly Q01-Q36 from the delivered SQL file', () => {
 test('API lists queries, executes only catalog entries and rejects invalid IDs', async () => {
   const queries = loadQueryCatalog();
   const executed = [];
-  const app = createApp({ executeQuery: async sql => {
+  const allow = (_req, _res, next) => next();
+  assert.throws(() => createApp({ executeQuery: async () => [], queries }), /access guards/);
+  const app = createApp({ requireUser: allow, requireQueryAccess: allow, executeQuery: async sql => {
     executed.push(sql);
     return [{ ok: true }];
   }, queries });

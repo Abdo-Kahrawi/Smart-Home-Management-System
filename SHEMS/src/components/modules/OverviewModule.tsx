@@ -1,360 +1,157 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
 import { formatCurrency, formatKwh, formatPower } from '../../lib/format';
-import { canActivateScene } from '../../lib/permissions';
+import { canActivateScene, getPermissions } from '../../lib/permissions';
+import { Device, ModuleId } from '../../types/shems';
 import { HorizontalShareList, SimpleBarChart } from '../ui/Charts';
 import { Button, PageHeader, Panel, SegmentedTabs, StatusText } from '../ui/Primitives';
 
 type TimeRange = 'today' | 'week' | 'month';
 
+const isLit = (d: Device) => d.status === 'Online' && d.state.powerOn;
+
 export function OverviewModule() {
   const { db, selectedHome, activeRole, setActiveModule, activateSceneById } = useShems();
+  const perms = getPermissions(activeRole);
   const [range, setRange] = useState<TimeRange>('today');
 
-  const homeDevices = useMemo(
-    () => db.devices.filter((d) => d.homeId === selectedHome.id),
-    [db.devices, selectedHome.id]
-  );
-  const homeRooms = useMemo(
-    () => db.rooms.filter((r) => r.homeId === selectedHome.id),
-    [db.rooms, selectedHome.id]
-  );
-  const homeAlerts = useMemo(
-    () => db.alerts.filter((a) => a.homeId === selectedHome.id),
-    [db.alerts, selectedHome.id]
-  );
-  const homeScenes = useMemo(
-    () => db.scenes.filter((s) => s.homeId === selectedHome.id),
-    [db.scenes, selectedHome.id]
-  );
-  const homeSources = useMemo(
-    () => db.energySources.filter((s) => s.homeId === selectedHome.id),
-    [db.energySources, selectedHome.id]
-  );
-  const homeTelemetry = useMemo(
-    () => db.derTelemetry.filter((t) => t.homeId === selectedHome.id),
-    [db.derTelemetry, selectedHome.id]
-  );
-  const homeReadings = useMemo(
-    () => db.energyReadings.filter((r) => r.homeId === selectedHome.id),
-    [db.energyReadings, selectedHome.id]
-  );
-  const homeCommands = useMemo(
-    () => db.deviceCommands.filter((c) => c.homeId === selectedHome.id).slice(0, 6),
-    [db.deviceCommands, selectedHome.id]
+  const mine = <T extends { homeId: string }>(rows: T[]) => rows.filter((r) => r.homeId === selectedHome.id);
+  const devices = mine(db.devices);
+  const rooms = mine(db.rooms);
+  const floors = mine(db.floors).sort((a, b) => b.level - a.level);
+  const alerts = mine(db.alerts);
+  const scenes = mine(db.scenes).filter((s) => s.enabled);
+  const sources = mine(db.energySources);
+  const commands = mine(db.deviceCommands).slice(0, 6);
+  const readings = useMemo(() => db.energyReadings.filter((r) => r.homeId === selectedHome.id), [db.energyReadings, selectedHome.id]);
+
+  const powerNow = devices.filter((d) => d.status === 'Online').reduce((sum, d) => sum + d.state.powerWatts, 0);
+  const notOnline = devices.filter((d) => d.status !== 'Online').length;
+  const unread = alerts.filter((a) => !a.read).length;
+  const latest = readings.filter((r) => r.bucket === 'today');
+  const latestDay = latest[0]?.timestamp.slice(0, 10);
+
+  const inRange = readings.filter((r) => r.bucket === range);
+  const byTime = new Map<string, number>();
+  const byRoom = new Map<string, { kwh: number; cost: number }>();
+  for (const r of [...inRange].sort((a, b) => a.timestamp.localeCompare(b.timestamp))) {
+    const label = range === 'today' ? r.timestamp.slice(11, 16) : r.timestamp.slice(5, 10);
+    byTime.set(label, (byTime.get(label) ?? 0) + r.energyKwh);
+    const room = rooms.find((x) => x.id === r.roomId)?.name ?? 'No room';
+    const sum = byRoom.get(room) ?? { kwh: 0, cost: 0 };
+    byRoom.set(room, { kwh: sum.kwh + r.energyKwh, cost: sum.cost + r.costUsd });
+  }
+
+  const figures: [string, string, string][] = [
+    ['Power now', formatPower(powerNow), 'Estimated from device state'],
+    ['Energy, latest day', formatKwh(latest.reduce((sum, r) => sum + r.energyKwh, 0)), latestDay ?? 'No readings yet'],
+    ...(perms.canViewBilling ? [['Cost, latest day', formatCurrency(latest.reduce((sum, r) => sum + r.costUsd, 0)), 'At the current tariff'] as [string, string, string]] : []),
+    ['Devices online', `${devices.length - notOnline} of ${devices.length}`, notOnline ? `${notOnline} need attention` : 'All online'],
+    ...(sources.length ? [['Solar, latest day', formatKwh(sources.reduce((sum, s) => sum + s.todayGenerationKwh, 0)), sources[0].name] as [string, string, string]] : []),
+  ];
+
+  const link = (label: string, module: ModuleId) => (
+    <button type="button" onClick={() => setActiveModule(module)} className="text-sm font-medium text-teal-700 hover:underline whitespace-nowrap">{label}</button>
   );
 
-  const currentPowerW = homeDevices.reduce((sum, d) => sum + (d.status === 'Offline' ? 0 : d.state.powerWatts), 0);
-  const onlineCount = homeDevices.filter((d) => d.status === 'Online').length;
-  const offlineCount = homeDevices.filter((d) => d.status !== 'Online').length;
-  const unreadAlerts = homeAlerts.filter((a) => !a.read).length;
-
-  const todayReadings = homeReadings.filter((r) => r.bucket === 'today');
-  const todayKwh = todayReadings.reduce((sum, r) => sum + r.energyKwh, 0);
-  const todayCost = todayReadings.reduce((sum, r) => sum + r.costUsd, 0);
-  const solarOutputKw = homeSources.reduce((sum, s) => sum + s.currentOutputKw, 0);
-  const hasSolar = homeSources.length > 0;
-
-  const chartData = useMemo(() => {
-    const scale = selectedHome.id === 'home-maple' ? 1 : 0.42;
-    if (range === 'today') {
-      if (homeTelemetry.length > 0) {
-        return homeTelemetry.map((t) => ({
-          label: t.hourLabel,
-          value: t.loadKw,
-          secondaryValue: hasSolar ? t.solarKw : undefined,
-          tooltip: hasSolar ? `Battery ${t.batterySocPct}%` : undefined,
-        }));
-      }
-      return [
-        { label: '06:00', value: 0.9 * scale },
-        { label: '09:00', value: 1.4 * scale },
-        { label: '12:00', value: 1.1 * scale },
-        { label: '15:00', value: 1.3 * scale },
-        { label: '18:00', value: 2.1 * scale },
-        { label: '21:00', value: 1.6 * scale },
-      ];
-    }
-    if (range === 'week') {
-      return [
-        { label: 'Mon', value: 24.8 * scale, secondaryValue: hasSolar ? 12.1 : undefined },
-        { label: 'Tue', value: 22.4 * scale, secondaryValue: hasSolar ? 14.4 : undefined },
-        { label: 'Wed', value: 26.1 * scale, secondaryValue: hasSolar ? 9.8 : undefined },
-        { label: 'Thu', value: 21.9 * scale, secondaryValue: hasSolar ? 15.6 : undefined },
-        { label: 'Fri', value: 25.0 * scale, secondaryValue: hasSolar ? 13.2 : undefined },
-        { label: 'Sat', value: 28.3 * scale, secondaryValue: hasSolar ? 16.0 : undefined },
-        { label: 'Sun', value: 25.1 * scale, secondaryValue: hasSolar ? 14.8 : undefined },
-      ];
-    }
-    return [
-      { label: 'Wk 1', value: 158 * scale, secondaryValue: hasSolar ? 82 : undefined },
-      { label: 'Wk 2', value: 164 * scale, secondaryValue: hasSolar ? 76 : undefined },
-      { label: 'Wk 3', value: 152 * scale, secondaryValue: hasSolar ? 94 : undefined },
-      { label: 'Wk 4', value: 172 * scale, secondaryValue: hasSolar ? 88 : undefined },
-    ];
-  }, [range, selectedHome.id, homeTelemetry, hasSolar]);
-
-  const roomBreakdown = useMemo(() => {
-    const bucketReadings = homeReadings.filter((r) => r.bucket === range);
-    const map = new Map<string, { kwh: number; cost: number }>();
-    for (const r of bucketReadings) {
-      const key = r.roomId ?? 'unassigned';
-      const cur = map.get(key) ?? { kwh: 0, cost: 0 };
-      map.set(key, { kwh: cur.kwh + r.energyKwh, cost: cur.cost + r.costUsd });
-    }
-    return Array.from(map.entries())
-      .map(([roomId, vals]) => {
-        const room = homeRooms.find((rm) => rm.id === roomId);
-        return {
-          label: room?.name ?? 'Unassigned',
-          value: vals.kwh,
-          secondaryText: formatCurrency(vals.cost),
-        };
-      })
-      .sort((a, b) => b.value - a.value);
-  }, [homeReadings, homeRooms, range]);
-
-  const plan = db.billPlans.find((p) => p.homeId === selectedHome.id);
+  const roomCell = (id: string | null, name: string) => {
+    const inside = devices.filter((d) => d.roomId === id);
+    const on = inside.filter(isLit);
+    return (
+      <button
+        key={id ?? 'none'}
+        type="button"
+        onClick={() => setActiveModule('devices')}
+        className={`flex-1 min-w-36 min-h-24 p-3 text-left flex flex-col justify-between transition-colors ${on.length ? 'bg-lit text-lit-ink' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+      >
+        <span className="text-sm font-semibold">{name}</span>
+        <span className="text-xs">
+          {inside.length === 0 ? 'No devices' : on.length ? `${on.map((d) => d.name).slice(0, 2).join(', ')}${on.length > 2 ? ` and ${on.length - 2} more` : ''} on` : 'All off'}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div>
-      <PageHeader
-        title={selectedHome.name}
-        subtitle={`${selectedHome.address} · Demo/sample data · Active role: ${activeRole} · Currency: ${selectedHome.currency}`}
-        actions={
-          <Button variant="primary" onClick={() => setActiveModule('devices')}>
-            Manage Devices
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Button>
-        }
-      />
+      <PageHeader title={selectedHome.name} subtitle={selectedHome.address} />
 
-      {/* Summary KPI Grid — single flat elevation with hairline dividers */}
-      <div className="bg-white border border-slate-200 rounded-lg grid grid-cols-2 lg:grid-cols-6 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 mb-6">
-        <div className="p-4 border-r lg:border-r-0 border-slate-200">
-          <p className="text-xs text-slate-500">Current Power</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {formatPower(currentPowerW)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Sample live load</p>
+      <section aria-label="Rooms" className="mb-6 rounded-xl border-2 border-slate-300 bg-slate-300 overflow-hidden flex flex-col gap-0.5">
+        {floors.map((floor) => {
+          const here = rooms.filter((r) => r.floorId === floor.id);
+          return (
+            <div key={floor.id} className="flex flex-col sm:flex-row gap-0.5">
+              <div className="sm:w-32 shrink-0 bg-slate-100 px-3 py-2 sm:py-3 text-sm font-medium text-slate-700">{floor.name}</div>
+              <div className="flex-1 flex flex-wrap gap-0.5">
+                {here.length ? here.map((r) => roomCell(r.id, r.name)) : <p className="flex-1 bg-white p-3 text-sm text-slate-500">No rooms on this floor</p>}
+              </div>
+            </div>
+          );
+        })}
+        {devices.some((d) => !d.roomId) && roomCell(null, 'Not in a room')}
+        {floors.length === 0 && devices.length === 0 && <p className="bg-white p-5 text-sm text-slate-600">{selectedHome.limitedAccess ? 'No rooms are shared with you at the moment.' : 'Add a floor and a room in Homes & Spaces to see them here.'}</p>}
+      </section>
+
+      <dl className="flex flex-wrap gap-x-10 gap-y-5 mb-8">
+        {figures.map(([label, value, note]) => (
+          <div key={label}>
+            <dt className="text-sm text-slate-600">{label}</dt>
+            <dd className="mt-0.5 font-display text-2xl font-bold tabular-nums text-slate-900">{value}</dd>
+            <dd className="text-xs text-slate-500">{note}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {canActivateScene(activeRole) && scenes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-8">
+          <h2 className="text-sm font-medium text-slate-700 mr-1">Scenes</h2>
+          {scenes.map((s) => <Button key={s.id} size="sm" onClick={() => activateSceneById(s.id)}>{s.name}</Button>)}
         </div>
+      )}
 
-        <div className="p-4">
-          <p className="text-xs text-slate-500">Today&apos;s Use</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {formatKwh(todayKwh)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">{plan?.rateType ?? 'Tariff'} demo meter</p>
-        </div>
-
-        <div className="p-4 border-r lg:border-r-0 border-slate-200">
-          <p className="text-xs text-slate-500">Estimated Cost</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {formatCurrency(todayCost)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Today (sample USD)</p>
-        </div>
-
-        <div className="p-4">
-          <p className="text-xs text-slate-500">Devices</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {onlineCount} <span className="text-sm font-normal text-slate-400">/ {homeDevices.length}</span>
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {offlineCount > 0 ? `${offlineCount} offline / degraded` : 'All online'}
-          </p>
-        </div>
-
-        <div className="p-4 border-r lg:border-r-0 border-slate-200">
-          <p className="text-xs text-slate-500">Solar Output</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {hasSolar ? `${solarOutputKw.toFixed(2)} kW` : 'N/A'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {hasSolar ? `${homeSources[0].todayGenerationKwh.toFixed(1)} kWh today` : 'No PV installed'}
-          </p>
-        </div>
-
-        <div className="p-4">
-          <p className="text-xs text-slate-500">Active Alerts</p>
-          <p className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
-            {unreadAlerts}
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveModule('alerts')}
-            className="mt-0.5 text-[11px] font-medium text-teal-700 hover:underline"
-          >
-            {unreadAlerts > 0 ? 'Review unread' : 'View alert log'}
-          </button>
-        </div>
-      </div>
-
-      {/* Main Chart + Room Breakdown */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
         <Panel
           className="xl:col-span-2"
-          title="Energy Consumption Trend"
-          subtitle="All values shown are fictional demonstration readings."
-          actions={
-            <SegmentedTabs
-              ariaLabel="Select consumption time range"
-              value={range}
-              onChange={setRange}
-              options={[
-                { value: 'today', label: 'Today' },
-                { value: 'week', label: 'Week' },
-                { value: 'month', label: 'Month' },
-              ]}
-            />
-          }
+          title="Energy use"
+          actions={<SegmentedTabs ariaLabel="Time range" value={range} onChange={setRange} options={[{ value: 'today', label: 'Latest day' }, { value: 'week', label: '7 days' }, { value: 'month', label: '30 days' }]} />}
         >
-          <SimpleBarChart
-            title={range === 'today' ? 'Power Load Profile (Demo)' : `Total Energy (${range === 'week' ? '7 Days' : '4 Weeks'}, Demo)`}
-            unit={range === 'today' ? 'kW' : 'kWh'}
-            data={chartData}
-            primaryLabel="Consumption"
-            secondaryLabel={hasSolar ? 'Solar PV' : undefined}
-            height={235}
-          />
+          {byTime.size ? <SimpleBarChart title={range === 'today' ? 'By time' : 'By day'} unit="kWh" data={Array.from(byTime, ([label, value]) => ({ label, value }))} primaryLabel="Consumption" height={235} />
+            : <p className="text-sm text-slate-500">No readings in this period.</p>}
         </Panel>
-
-        <Panel
-          title="Usage by Room"
-          subtitle={`Breakdown for ${range} (demo kWh & cost)`}
-          actions={
-            <button
-              type="button"
-              onClick={() => setActiveModule('energy')}
-              className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
-            >
-              Full report
-            </button>
-          }
-        >
-          <HorizontalShareList
-            items={roomBreakdown}
-            unit="kWh"
-            formatValue={(v) => formatKwh(v)}
-          />
+        <Panel title="Use by room" actions={link('Full report', 'energy')}>
+          {byRoom.size ? <HorizontalShareList items={Array.from(byRoom, ([label, v]) => ({ label, value: v.kwh, secondaryText: perms.canViewBilling ? formatCurrency(v.cost) : undefined })).sort((a, b) => b.value - a.value)} unit="kWh" formatValue={formatKwh} />
+            : <p className="text-sm text-slate-500">No readings in this period.</p>}
         </Panel>
       </div>
 
-      {/* Quick Scenes */}
-      <div className="mb-6">
-        <Panel
-          title="Quick Scene Activation"
-          subtitle="Activates local demo device states for this home."
-          actions={
-            <button
-              type="button"
-              onClick={() => setActiveModule('schedules')}
-              className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
-            >
-              Schedules & Scenes
-            </button>
-          }
-        >
-          <div className="flex flex-wrap gap-2">
-            {homeScenes.map((scene) => {
-              const allowed = canActivateScene(activeRole, scene.presetKey);
-              return (
-                <Button
-                  key={scene.id}
-                  variant="secondary"
-                  size="sm"
-                  disabled={!allowed}
-                  title={allowed ? `Activate ${scene.name} (demo)` : `Restricted for ${activeRole} role`}
-                  onClick={() => activateSceneById(scene.id)}
-                >
-                  {scene.name}
-                </Button>
-              );
-            })}
-          </div>
-        </Panel>
-      </div>
-
-      {/* Recent Device Activity & Recent Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Panel
-          title="Recent Device Activity"
-          subtitle="Simulated commands recorded locally"
-          noPadding
-          actions={
-            <button
-              type="button"
-              onClick={() => setActiveModule('devices')}
-              className="text-xs font-medium text-teal-700 hover:underline"
-            >
-              All devices
-            </button>
-          }
-        >
-          {homeCommands.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">No recent device activity for this home.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {homeCommands.map((cmd) => {
-                const dev = db.devices.find((d) => d.id === cmd.deviceId);
-                return (
-                  <li key={cmd.id} className="px-5 py-3 flex items-start justify-between gap-4 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-medium text-slate-900 truncate">
-                        {dev?.name ?? cmd.deviceId}
-                      </p>
-                      <p className="text-slate-600 mt-0.5">
-                        {cmd.command.replace(/_/g, ' ')} · {cmd.value} · {cmd.actor}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <StatusText status={cmd.status} />
-                      <p className="text-slate-400 font-mono tabular-nums mt-0.5">{cmd.timestamp}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+        <Panel title="Recent commands" noPadding actions={link('All devices', 'devices')}>
+          <ul className="divide-y divide-slate-100">
+            {commands.length === 0 && <li className="p-5 text-sm text-slate-500">No commands yet.</li>}
+            {commands.map((c) => (
+              <li key={c.id} className="px-5 py-3 flex items-start justify-between gap-4 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900 truncate">{db.devices.find((d) => d.id === c.deviceId)?.name ?? 'Device'}</p>
+                  <p className="text-xs text-slate-600">{c.command.replace(/_/g, ' ')}{c.command.endsWith(c.value) ? '' : ` ${c.value}`} by {c.actor}</p>
+                </div>
+                <div className="text-right shrink-0 text-xs"><StatusText status={c.status} /><p className="text-slate-500 tabular-nums">{c.timestamp}</p></div>
+              </li>
+            ))}
+          </ul>
         </Panel>
-
-        <Panel
-          title="Recent Alerts"
-          subtitle="Sample system, tariff, and device alerts"
-          noPadding
-          actions={
-            <button
-              type="button"
-              onClick={() => setActiveModule('alerts')}
-              className="text-xs font-medium text-teal-700 hover:underline"
-            >
-              Open alerts
-            </button>
-          }
-        >
-          {homeAlerts.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">No alerts recorded for this home.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {homeAlerts.slice(0, 5).map((alert) => (
-                <li key={alert.id} className="px-5 py-3 flex items-start justify-between gap-4 text-xs">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <StatusText status={alert.severity} />
-                      <span className="text-slate-300" aria-hidden="true">·</span>
-                      <span className="font-medium text-slate-900 truncate">{alert.title}</span>
-                    </div>
-                    <p className="text-slate-600 mt-0.5 line-clamp-1">{alert.message}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-slate-500">{alert.read ? 'Read' : 'Unread'}</span>
-                    <p className="text-slate-400 font-mono tabular-nums mt-0.5">{alert.timestamp}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Panel title={unread ? `Alerts, ${unread} unread` : 'Alerts'} noPadding actions={link('All alerts', 'alerts')}>
+          <ul className="divide-y divide-slate-100">
+            {alerts.length === 0 && <li className="p-5 text-sm text-slate-500">No alerts.</li>}
+            {alerts.slice(0, 5).map((a) => (
+              <li key={a.id} className="px-5 py-3 flex items-start justify-between gap-4 text-sm">
+                <div className="min-w-0">
+                  <p className={`truncate text-slate-900 ${a.read ? '' : 'font-semibold'}`}>{a.title}</p>
+                  <p className="text-xs text-slate-600 line-clamp-1">{a.message}</p>
+                </div>
+                <div className="text-right shrink-0 text-xs"><StatusText status={a.severity} /><p className="text-slate-500 tabular-nums">{a.timestamp}</p></div>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
     </div>

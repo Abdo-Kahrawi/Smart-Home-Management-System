@@ -11,9 +11,9 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-slate-200 pb-4 mb-6">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-600 max-w-3xl">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
@@ -30,18 +30,18 @@ export function Panel({
   noPadding = false,
 }: {
   title?: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   noPadding?: boolean;
 }) {
   return (
-    <section className={`bg-white border border-slate-200 rounded-lg overflow-hidden ${className}`}>
+    <section className={`bg-white border border-slate-200 rounded-xl overflow-hidden ${className}`}>
       {(title || actions) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-5 py-3.5 border-b border-slate-200">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
+            {title && <h2 className="text-base font-semibold text-slate-900">{title}</h2>}
             {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
           {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
@@ -61,7 +61,9 @@ export function StatusText({
 }) {
   const s = status.toLowerCase();
   let color = 'text-slate-700';
-  if (
+  if (s === 'inactive') {
+    color = 'text-slate-500';
+  } else if (
     s.includes('online') ||
     s.includes('paid') ||
     s.includes('active') ||
@@ -82,11 +84,14 @@ export function StatusText({
     s.includes('update available') ||
     s.includes('notice') ||
     s.includes('discharging') ||
-    s.includes('demo note')
+    s.includes('updating')
   ) {
     color = 'text-amber-700';
   } else if (
     s.includes('offline') ||
+    s.includes('faulty') ||
+    s.includes('failure') ||
+    s.includes('suspended') ||
     s.includes('critical') ||
     s.includes('overdue') ||
     s.includes('failed') ||
@@ -219,7 +224,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -329,7 +334,7 @@ export function Field({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="block text-xs font-medium text-slate-700">{label}</span>
+      <span className="block text-sm font-medium text-slate-700">{label}</span>
       {children}
       {error && <span className="block text-xs text-rose-600">{error}</span>}
       {!error && hint && <span className="block text-xs text-slate-500">{hint}</span>}

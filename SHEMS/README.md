@@ -4,13 +4,39 @@ Academic smart-home dashboard, normalized PostgreSQL database, relational algebr
 
 ## Project structure
 
-- `src/` — original React dashboard (simulated local demo data and controls).
-- `server/` — Express server and read-only PostgreSQL query API.
-- `database/` — validated SQL scripts: 54 tables, 532 synthetic records, 36 SQL queries, five optimizations, and 17 final checks.
+- `src/` — React dashboard.
+- `server/` — Express server: sign-in, dashboard data and all DML, plus the read-only query API.
+- `database/` — SQL scripts: 54 tables, 532 synthetic records, 36 queries, five optimizations, 17 final checks, access control (07) and column descriptions (08). [DATA_DICTIONARY.md](database/DATA_DICTIONARY.md) documents every table and column.
 - `relational_algebra/` — the corresponding dataset, algebra expressions, query-tree images, and optimization evidence.
 - `public/database.html` — live SQL query page.
 
-**Scope:** the Database Queries page runs all 36 saved SELECT queries against the actual PostgreSQL database. The rest of the dashboard retains its original browser-local demo state. Dashboard control actions do not update PostgreSQL. This is a local academic demo, not a production authentication or authorization solution.
+## How it works
+
+1. The ERD is mapped to relations, normalized, and created as 54 PostgreSQL tables (02), then filled with sample rows (03).
+2. `npm start` copies `shems` to `shems_app`. The dashboard writes only to the copy, so `shems` always passes `06_final_validation.sql`.
+3. Script 07 adds a restricted role, `shems_client`, and row-level security policies to the copy. Script 08 adds a description to every table and column.
+4. A person signs in. The server checks the scrypt password hash in `app_user` and, if turned on, a two-step code, then stores a hashed session.
+5. For each request the server opens a transaction, sets the signed-in user, and switches to `shems_client`. PostgreSQL itself decides which rows can be read or changed.
+6. The page reloads its data, and Data manager lists the SQL that ran.
+
+| Role | Can do |
+|---|---|
+| Home Owner | Everything in the home, including members, billing and the audit log |
+| Resident | See the whole home and bills, control devices, activate scenes |
+| Guest, Child | See only the rooms given to them through `access_grant` |
+
+### DML in the dashboard
+
+| Statement | Examples |
+|---|---|
+| `SELECT` | Every page; Data manager table view; Query catalog (Q01 to Q36) |
+| `INSERT` | Add a home, room, device, automation, scene, schedule, payment, member; send a device command |
+| `UPDATE` | Edit any of these; switch a device; mark an alert read; change a role; revoke a grant |
+| `DELETE` | Delete a room, zone, unused device, automation, scene, schedule or maintenance job |
+
+**Data manager** offers all four on every table the role can change. History tables, such as `audit_log`, are read only.
+
+**Scope:** a local academic project. It listens on this computer only, controls no physical devices, moves no money, and does not run schedules or automations by itself.
 
 ## Run on Windows
 
@@ -37,9 +63,15 @@ npm ci
 npm start
 ```
 
-Open http://127.0.0.1:4000. Click **Database queries** in the dashboard navigation (or open http://127.0.0.1:4000/database.html). Pick a query to see SQL, its expected row count for the demo dataset, and the actual PostgreSQL result.
+Open http://127.0.0.1:4000 and sign in with a sample account. The password is `Shems2026`.
 
-Use `npm start` for the connected demo. `npm run dev` is the original frontend-only Vite development mode and does not start the SQL API.
+| Email | Role | Two-step code |
+|---|---|---|
+| `user3@example.test` | Resident in home 1, Guest in home 2 | No |
+| `user6@example.test` | Child in home 1 | No |
+| `user1@example.test` | Home Owner | Yes: run `npm run mfa-code -- user1@example.test` |
+
+`npm run dev` starts the frontend with live reload on port 3000. It needs `npm start` running as well.
 
 ### 4. Test
 
@@ -48,10 +80,10 @@ npm test
 npm run build
 ```
 
-The API unit tests verify catalog parsing and request routing with a test executor. To verify actual PostgreSQL results, run all 36 queries in the web page or execute `database/06_final_validation.sql` in pgAdmin. Attach your real outputs under `database/evidence/`. Do not invent execution timings.
+`npm test` needs PostgreSQL. It copies `shems` to a temporary database, tests sign-in, access rules and DML there, and deletes the copy. Execute `database/06_final_validation.sql` in pgAdmin to check the original. Attach your real outputs under `database/evidence/`. Do not invent execution timings.
 
-## Database implementation notes
+After changing the schema or descriptions, run `npm run dictionary` to rebuild the data dictionary.
 
-The old MySQL scripts and destructive generator are intentionally removed from this merged copy. The new SQL scripts are preserved without changes. The server only runs predefined SELECT/CTE statements in read-only transactions and listens on the loopback interface. Real user authentication, server-side authorization, dashboard-to-database CRUD, IoT and payment integrations remain outside this migration.
+To start again with fresh sample data, stop the server, drop the `shems_app` database and run `npm start`.
 
 The fixture is synthetic. Do not upload actual passwords, private DB configuration, or generated node_modules/dist directories.

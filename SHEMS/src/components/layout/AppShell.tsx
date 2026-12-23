@@ -14,14 +14,20 @@ import {
   ScrollText,
   Menu,
   X,
-  RotateCcw,
+  Table2,
+  BookOpen,
+  Database,
+  Moon,
+  LogOut,
+  ShieldCheck,
   ChevronDown,
   Zap,
 } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { ALL_ROLES, getPermissions } from '../../lib/permissions';
+import { getPermissions } from '../../lib/permissions';
+import { useTheme } from '../../lib/theme';
+import { AccountDialog } from '../auth/AccountDialog';
 import { ModuleId } from '../../types/shems';
-import { ConfirmDialog } from '../ui/Primitives';
 
 interface NavGroup {
   heading: string;
@@ -56,31 +62,41 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'audit', label: 'System Events & Audit', icon: ScrollText },
     ],
   },
+  {
+    heading: 'Database',
+    items: [
+      { id: 'records', label: 'Data manager', icon: Table2 },
+      { id: 'dictionary', label: 'Data dictionary', icon: BookOpen },
+    ],
+  },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {
   const {
     db,
     activeModule,
     setActiveModule,
     selectedHome,
     selectHome,
-    activeUser,
+    account,
     activeRole,
-    roleOverride,
-    setRoleOverride,
-    selectDemoUser,
-    resetDemoData,
     toasts,
     dismissToast,
   } = useShems();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [theme, toggleTheme] = useTheme();
 
   const unreadAlerts = db.alerts.filter((a) => a.homeId === selectedHome.id && !a.read).length;
   const perms = getPermissions(activeRole);
+  const ownsAHome = db.memberships.some((m) => m.userId === account.id && m.role === 'Owner');
+  // Pages that would be empty for this role are left out; the database enforces the rule itself.
+  const hidden: Partial<Record<ModuleId, boolean>> = {
+    billing: !perms.canViewBilling, audit: !perms.canViewAuditLog, automations: !perms.canViewRoutines, schedules: !perms.canViewRoutines,
+  };
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((item) => !hidden[item.id]) }));
 
   const handleNavClick = (id: ModuleId) => {
     setActiveModule(id);
@@ -88,32 +104,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200">
-      <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
+    <div className="on-rail flex flex-col h-full bg-rail text-rail-text">
+      <div className="h-14 px-5 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => handleNavClick('overview')}
           className="flex items-center gap-2 text-left whitespace-nowrap shrink-0"
         >
-          <span className="w-7 h-7 rounded-md bg-teal-700 text-white inline-flex items-center justify-center shrink-0">
+          <span className="w-7 h-7 rounded-md bg-lit text-lit-ink inline-flex items-center justify-center shrink-0">
             <Zap className="w-4 h-4" />
           </span>
-          <span className="font-display text-base font-bold tracking-tight text-slate-900">SHEMS</span>
+          <span className="font-display text-base font-bold tracking-tight text-[#fff]">SHEMS</span>
         </button>
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
           aria-label="Close navigation"
-          className="lg:hidden p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+          className="lg:hidden p-1.5 rounded-md hover:bg-rail-raised"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       <nav aria-label="Primary modules" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {NAV_GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.heading}>
-            <div className="px-2.5 mb-1.5 text-[11px] font-medium text-slate-500">
+            <div className="px-2.5 mb-1.5 text-xs font-medium text-rail-text/80">
               {group.heading}
             </div>
             <ul className="space-y-0.5">
@@ -129,16 +145,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       aria-current={active ? 'page' : undefined}
                       className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-sm transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-teal-50 text-teal-800 font-medium'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          ? 'bg-rail-raised text-[#fff] font-medium'
+                          : 'hover:bg-rail-raised hover:text-[#fff]'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-teal-700' : 'text-slate-400'}`} />
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#ffe7a8]' : ''}`} />
                         <span className="truncate">{item.label}</span>
                       </span>
                       {showCount && (
-                        <span className="text-xs font-mono tabular-nums text-rose-700 font-medium shrink-0">
+                        <span className="text-xs font-mono tabular-nums text-[#ffe7a8] font-medium shrink-0">
                           {unreadAlerts}
                         </span>
                       )}
@@ -149,21 +165,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </ul>
           </div>
         ))}
-      <a href="/database.html" className="block px-3 py-2 text-sm underline">Database queries</a></nav>
+        {ownsAHome && (
+          <a href="/database.html" className="-mt-4.5 flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm hover:bg-rail-raised hover:text-[#fff]">
+            <Database className="w-4 h-4 shrink-0" />
+            Query catalog
+          </a>
+        )}
+      </nav>
 
-      <div className="p-4 border-t border-slate-200 space-y-2.5 shrink-0">
-        <p className="text-xs text-slate-500 leading-relaxed">
-          Demo frontend using fictional sample data saved locally in this browser.
-        </p>
-        <button
-          type="button"
-          onClick={() => setResetConfirmOpen(true)}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset demo data
-        </button>
-      </div>
     </div>
   );
 
@@ -178,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-black/55"
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
@@ -239,11 +248,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-expanded={profileMenuOpen}
-                aria-label="Demo user and role switcher"
+                aria-label="Account menu"
                 className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-left whitespace-nowrap shrink-0"
               >
                 <span className="text-xs font-medium text-slate-900 max-w-[110px] sm:max-w-[140px] truncate">
-                  {activeUser.fullName}
+                  {account.fullName}
                 </span>
                 <span className="hidden md:inline text-xs text-slate-400" aria-hidden="true">·</span>
                 <span className="hidden md:inline text-xs font-medium text-teal-700">
@@ -259,55 +268,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setProfileMenuOpen(false)}
                     aria-hidden="true"
                   />
-                  <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-lg shadow-lg p-4 z-40 space-y-3">
-                    <div className="border-b border-slate-100 pb-2.5">
-                      <p className="text-sm font-semibold text-slate-900">{activeUser.fullName}</p>
-                      <p className="text-xs text-slate-500">{activeUser.email}</p>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Simulated role: <span className="font-medium text-teal-700">{activeRole}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-1">{perms.summary}</p>
+                  <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-lg shadow-lg p-2 pt-3 z-40">
+                    <div className="px-2 pb-2">
+                      <p className="text-sm font-semibold text-slate-900">{account.fullName}</p>
+                      <p className="text-xs text-slate-500 break-all">{account.email}</p>
+                      <p className="text-xs text-slate-600 mt-2"><span className="font-medium text-teal-700">{activeRole}</span> in {selectedHome.name}. {perms.summary}</p>
                     </div>
-
-                    <label className="block space-y-1">
-                      <span className="text-xs font-medium text-slate-700">Switch Demo User</span>
-                      <select
-                        value={activeUser.id}
-                        onChange={(e) => selectDemoUser(e.target.value)}
-                        className="w-full text-xs bg-white border border-slate-300 rounded-md px-2.5 py-1.5"
-                      >
-                        {db.users.map((u) => {
-                          const mem = db.memberships.find((m) => m.homeId === selectedHome.id && m.userId === u.id);
-                          return (
-                            <option key={u.id} value={u.id}>
-                              {u.fullName} ({mem ? mem.role : 'No membership'})
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </label>
-
-                    <label className="block space-y-1">
-                      <span className="text-xs font-medium text-slate-700">Preview Role Permissions</span>
-                      <select
-                        value={roleOverride ?? ''}
-                        onChange={(e) =>
-                          setRoleOverride(e.target.value ? (e.target.value as typeof activeRole) : null)
-                        }
-                        className="w-full text-xs bg-white border border-slate-300 rounded-md px-2.5 py-1.5"
-                      >
-                        <option value="">Use home membership role</option>
-                        {ALL_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            Simulate {r}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <p className="text-[11px] text-slate-500 leading-snug pt-1 border-t border-slate-100">
-                      Frontend-only role simulation. Does not provide real authentication or security.
-                    </p>
+                    <div className="border-t border-slate-200 pt-1">
+                      {([
+                        [ShieldCheck, 'Account security', () => setSecurityOpen(true)],
+                        [theme === 'dark' ? Sun : Moon, theme === 'dark' ? 'Use light theme' : 'Use dark theme', toggleTheme],
+                        [LogOut, 'Sign out', onSignOut],
+                      ] as const).map(([Icon, label, run]) => (
+                        <button key={label} type="button" onClick={() => { setProfileMenuOpen(false); run(); }} className="w-full flex items-center gap-2.5 px-2 py-2.5 rounded-md text-sm text-slate-700 hover:bg-slate-100">
+                          <Icon className="w-4 h-4 text-slate-500" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}
@@ -319,10 +297,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        <footer className="border-t border-slate-200 bg-white px-4 lg:px-8 py-3 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-          <span>Smart Home Energy Management System (SHEMS) · University Frontend Prototype</span>
-          <span>All readings, prices, alerts, and controls use local sample data (USD, kWh, W/kW, °C).</span>
-        </footer>
       </div>
 
       {/* Toasts */}
@@ -355,18 +329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </div>
 
-      <ConfirmDialog
-        open={resetConfirmOpen}
-        title="Reset demo data?"
-        message="This will clear all local changes you made (added rooms, device adjustments, automations, demo payments) and restore the initial sample dataset."
-        confirmLabel="Reset data"
-        destructive
-        onCancel={() => setResetConfirmOpen(false)}
-        onConfirm={() => {
-          resetDemoData();
-          setResetConfirmOpen(false);
-        }}
-      />
+      {securityOpen && <AccountDialog onClose={() => setSecurityOpen(false)} />}
     </div>
   );
 }
