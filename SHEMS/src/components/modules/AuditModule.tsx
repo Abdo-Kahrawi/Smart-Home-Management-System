@@ -70,11 +70,11 @@ export function AuditModule() {
   if (!perms.canViewAuditLog) {
     return (
       <div>
-        <PageHeader title="System Events & Audit Log" subtitle="Restricted for the currently simulated role." />
+        <PageHeader title="System Events & Audit Log" subtitle="Not available for your role in this home." />
         <Panel>
           <EmptyState
             title={`Log access restricted for ${activeRole}`}
-            description="Switch the demo role selector in the top bar to Owner, Resident, or Installer to inspect audit logs and system events."
+            description="Only a Home Owner can read the audit log and system events."
           />
         </Panel>
       </div>
@@ -103,7 +103,7 @@ export function AuditModule() {
     <div>
       <PageHeader
         title="System Events & Audit Log"
-        subtitle={`Trace demo actions, access denials, and system telemetry events for ${selectedHome.name}.`}
+        subtitle={`Sign-ins, changes and device events in ${selectedHome.name}.`}
         actions={
           <Button variant="secondary" onClick={handleExport}>
             <Download className="w-3.5 h-3.5" />
@@ -163,8 +163,7 @@ export function AuditModule() {
             {tab === 'audit' ? (
               <>
                 <option value="Success">Success</option>
-                <option value="Denied">Denied</option>
-                <option value="Demo Note">Demo Note</option>
+                <option value="Failure">Failure</option>
               </>
             ) : (
               <>
@@ -194,9 +193,9 @@ export function AuditModule() {
       </Panel>
 
       {tab === 'audit' ? (
-        <Panel noPadding title="Audit Log" subtitle="Schema: AuditLog">
+        <Panel noPadding title="Audit Log">
           {filteredAudit.length === 0 ? (
-            <EmptyState title="No audit log entries match filters" description="Clear filters to inspect recorded demo actions." />
+            <EmptyState title="No audit log entries match filters" description="Clear the filters to see all entries." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -229,9 +228,9 @@ export function AuditModule() {
           )}
         </Panel>
       ) : (
-        <Panel noPadding title="System Events" subtitle="Schema: SystemEvent">
+        <Panel noPadding title="System Events">
           {filteredEvents.length === 0 ? (
-            <EmptyState title="No system events match filters" description="Clear filters to inspect hub and grid notices." />
+            <EmptyState title="No system events match filters" description="Clear the filters to see all events." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

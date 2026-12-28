@@ -1,16 +1,79 @@
 @import "tailwindcss";
 
-@theme {
+/* One petrol-tinted neutral ramp plus a teal action colour; amber is kept for light and sun. */
+@theme static {
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-white: #ffffff;
+  --color-slate-50: #f3f7f6;
+  --color-slate-100: #e8efed;
+  --color-slate-200: #d6e0dd;
+  --color-slate-300: #b7c7c3;
+  --color-slate-400: #667b78;
+  --color-slate-500: #546966;
+  --color-slate-600: #425653;
+  --color-slate-700: #314440;
+  --color-slate-800: #1e312e;
+  --color-slate-900: #10231f;
+  --color-teal-50: #e4f4f0;
+  --color-teal-700: #0b6e62;
+  --color-teal-800: #085950;
+  --color-lit: #ffe7a8;
+  --color-lit-ink: #5c4205;
+
+  /* The navigation rail stays dark in both themes. */
+  --color-rail: #0d2b27;
+  --color-rail-raised: #17413b;
+  --color-rail-line: #21504a;
+  --color-rail-text: #b9d1cc;
+}
+
+/* Every screen uses these tokens, so dark mode only has to redefine them. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-white: #14211f;
+  --color-slate-50: #0c1614;
+  --color-slate-100: #1d2e2b;
+  --color-slate-200: #293d39;
+  --color-slate-300: #3d5651;
+  --color-slate-400: #8ba19d;
+  --color-slate-500: #9cb0ac;
+  --color-slate-600: #b3c4c0;
+  --color-slate-700: #c8d6d3;
+  --color-slate-800: #dce6e4;
+  --color-slate-900: #eff5f3;
+  --color-teal-50: #14352f;
+  --color-teal-100: #1b463f;
+  --color-teal-300: #2a6b60;
+  --color-teal-700: #52c7b4;
+  --color-teal-800: #7ad7c8;
+  --color-teal-900: #b5ece2;
+  --color-rose-50: #3a1a20;
+  --color-rose-300: #7d3442;
+  --color-rose-600: #fb8294;
+  --color-rose-700: #fda0ae;
+  --color-rose-900: #fecdd5;
+  --color-amber-50: #35290f;
+  --color-amber-300: #7a5c17;
+  --color-amber-500: #e0a52a;
+  --color-amber-700: #f4c25a;
+  --color-amber-900: #fbe3ac;
+  --color-emerald-700: #5fd39a;
+  --color-sky-700: #7cc4ee;
+  --color-lit: #5a4610;
+  --color-lit-ink: #ffe7a8;
+  --color-rail: #0a1f1c;
+  --color-rail-raised: #15352f;
+  --color-rail-line: #1d413b;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0f172a;
-    background-color: #f8fafc;
+    color: var(--color-slate-900);
+    background-color: var(--color-slate-50);
   }
 
   h1,
@@ -18,6 +81,7 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   button:not(:disabled),
@@ -29,8 +93,12 @@
   }
 
   :focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--color-teal-700);
     outline-offset: 2px;
+  }
+
+  .on-rail :focus-visible {
+    outline-color: var(--color-lit);
   }
 }
 

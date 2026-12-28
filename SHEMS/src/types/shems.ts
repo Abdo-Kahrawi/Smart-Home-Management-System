@@ -10,65 +10,48 @@ export type ModuleId =
   | 'solar'
   | 'maintenance'
   | 'members'
-  | 'audit';
+  | 'audit'
+  | 'records'
+  | 'dictionary';
 
-export type UserRole = 'Owner' | 'Resident' | 'Guest' | 'Child' | 'Installer';
+export type UserRole = 'Owner' | 'Resident' | 'Guest' | 'Child';
 
-export type ConnectionStatus = 'Online' | 'Offline' | 'Degraded';
+export type ConnectionStatus = 'Online' | 'Offline' | 'Faulty';
 
-export type DeviceType =
-  | 'Smart Light'
-  | 'Dimmer Switch'
-  | 'Thermostat'
-  | 'Smart Plug'
-  | 'EV Charger'
-  | 'Heat Pump'
-  | 'Smart Lock'
-  | 'Appliance'
-  | 'Solar Sensor'
-  | 'Smart Blind';
+/** DEVICE_TYPE.type_name */
+export type DeviceType = 'Light' | 'AC' | 'Refrigerator' | 'TV' | 'Plug' | 'Inverter' | 'Battery' | 'EV Charger' | 'Hub';
 
-export type DeviceCapability =
-  | 'on_off'
-  | 'brightness'
-  | 'dimmer'
-  | 'thermostat'
-  | 'lock'
-  | 'ev_current';
+export type DeviceCapability = 'on_off' | 'brightness' | 'thermostat';
 
 export type AlertSeverity = 'Critical' | 'Warning' | 'Info';
 
-export type TriggerType =
-  | 'Time'
-  | 'Device State'
-  | 'Energy Threshold'
-  | 'Tariff Period'
-  | 'Demand-Response Event';
+export type TriggerType = 'Time' | 'Energy' | 'Device State';
 
-export type ActionType = 'Device Command' | 'Scene Activation' | 'Notification';
+export type ActionType = 'ON' | 'OFF' | 'SET';
 
 export type RateType = 'Flat' | 'Time-of-Use' | 'Tiered' | 'Export / Feed-in';
 
 export type BillStatus = 'Paid' | 'Pending' | 'Overdue';
 
-export type MaintenanceStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+export type MaintenanceStatus = 'Scheduled' | 'Completed';
 
 export type FirmwareStatus = 'Up to Date' | 'Update Available' | 'Updating' | 'Failed';
 
 export type AccessGrantStatus = 'Active' | 'Scheduled' | 'Expired' | 'Revoked';
 
-export type GrantScopeType = 'Home' | 'Floor' | 'Room' | 'Zone';
+export type GrantScopeType = 'Home' | 'Room' | 'Zone';
 
 export interface Home {
   id: string;
   name: string;
   address: string;
-  timezone: string;
-  areaSqm: number;
-  occupants: number;
-  currency: 'USD';
+  street: string;
+  homeType: string;
+  status: string;
+  currency: 'EGP';
   utilityAccountId: string;
   createdAt: string;
+  limitedAccess: boolean;
 }
 
 export interface Floor {
@@ -84,7 +67,6 @@ export interface Room {
   floorId: string;
   name: string;
   roomType: string;
-  areaSqm: number;
 }
 
 export interface Zone {
@@ -99,7 +81,6 @@ export interface UserProfile {
   id: string;
   fullName: string;
   email: string;
-  title: string;
 }
 
 export interface HomeMembership {
@@ -107,29 +88,28 @@ export interface HomeMembership {
   homeId: string;
   userId: string;
   role: UserRole;
-  scopeNote: string;
   joinedAt: string;
+  validUntil: string | null;
+  status: string;
 }
 
 export interface AccessGrant {
   id: string;
   homeId: string;
   userId: string;
-  role: UserRole;
   scopeType: GrantScopeType;
   scopeId: string;
   scopeLabel: string;
   startsAt: string;
   endsAt: string;
   status: AccessGrantStatus;
-  reason: string;
 }
 
 export interface Hub {
   id: string;
   homeId: string;
   name: string;
-  protocol: 'Zigbee' | 'Matter' | 'Z-Wave' | 'Wi-Fi' | 'Ethernet';
+  protocol: string;
   status: ConnectionStatus;
   ipAddress: string;
   firmwareVersion: string;
@@ -138,11 +118,7 @@ export interface Hub {
 export interface DeviceState {
   powerOn: boolean;
   brightness?: number;
-  dimmerLevel?: number;
   targetTempC?: number;
-  currentTempC?: number;
-  locked?: boolean;
-  evCurrentAmps?: number;
   powerWatts: number;
 }
 
@@ -150,13 +126,14 @@ export interface Device {
   id: string;
   homeId: string;
   roomId: string | null;
-  hubId: string;
   name: string;
   manufacturer: string;
   model: string;
+  serialNumber: string;
   type: DeviceType;
   capabilities: DeviceCapability[];
   status: ConnectionStatus;
+  connection: string;
   ratedPowerWatts: number;
   firmwareVersion: string;
   latestFirmwareVersion: string;
@@ -179,7 +156,7 @@ export interface DeviceCommand {
   actor: string;
   command: string;
   value: string;
-  status: 'Applied (Demo)' | 'Rejected' | 'Queued';
+  status: 'Pending' | 'Successful' | 'Failed';
   timestamp: string;
 }
 
@@ -187,21 +164,10 @@ export interface EnergyMeter {
   id: string;
   homeId: string;
   serialNumber: string;
-  meterType: 'Grid Import' | 'Grid Export' | 'Solar Production' | 'Sub-Panel';
-  installLocation: string;
-  status: ConnectionStatus;
+  meterType: string;
+  status: string;
   latestReadingKwh: number;
   lastReadAt: string;
-}
-
-export interface MeterReading {
-  id: string;
-  meterId: string;
-  homeId: string;
-  timestamp: string;
-  cumulativeKwh: number;
-  deltaKwh: number;
-  voltageV: number;
 }
 
 export interface EnergyReading {
@@ -220,6 +186,7 @@ export interface AutomationAction {
   id: string;
   order: number;
   type: ActionType;
+  value: string;
   targetId: string;
   targetLabel: string;
   parameter: string;
@@ -233,27 +200,18 @@ export interface AutomationRule {
   enabled: boolean;
   triggerType: TriggerType;
   triggerCondition: string;
-  thresholdValue: string;
+  operator: string;
+  thresholdValue: number | null;
+  triggerTime: string;
   actions: AutomationAction[];
-  lastTriggeredAt: string | null;
-}
-
-export interface AutomationExecution {
-  id: string;
-  ruleId: string;
-  homeId: string;
-  ruleName: string;
-  timestamp: string;
-  triggerDetail: string;
-  result: 'Success (Demo)' | 'Skipped' | 'Blocked by Role';
-  actionsSummary: string;
 }
 
 export interface SceneAction {
   deviceId: string;
   deviceLabel: string;
   summary: string;
-  patch: Partial<DeviceState>;
+  type: ActionType;
+  value: string;
 }
 
 export interface Scene {
@@ -261,8 +219,7 @@ export interface Scene {
   homeId: string;
   name: string;
   description: string;
-  presetKey: 'Home' | 'Away' | 'Sleep' | 'Movie' | 'Eco' | 'Custom';
-  lastActivatedAt: string | null;
+  enabled: boolean;
   actions: SceneAction[];
 }
 
@@ -272,9 +229,10 @@ export interface Schedule {
   name: string;
   sceneId: string;
   time: string;
+  endTime: string;
+  recurrence: string;
   days: string[];
   enabled: boolean;
-  lastRunAt: string | null;
 }
 
 export interface AlertNotification {
@@ -295,8 +253,9 @@ export interface UtilityAccount {
   providerName: string;
   accountNumber: string;
   serviceAddress: string;
-  contactEmail: string;
-  autopayEnabled: boolean;
+  website: string;
+  contractStart: string;
+  status: string;
 }
 
 export interface TariffTier {
@@ -311,7 +270,6 @@ export interface BillPlanRate {
   planName: string;
   rateType: RateType;
   fixedMonthlyChargeUsd: number;
-  exportCreditRateUsd: number;
   taxRatePercent: number;
   effectiveFrom: string;
   tiers: TariffTier[];
@@ -327,12 +285,11 @@ export interface EnergyBill {
   periodEnd: string;
   dueDate: string;
   consumedKwh: number;
-  exportedKwh: number;
   energyCostUsd: number;
   fixedChargesUsd: number;
-  exportCreditUsd: number;
   taxUsd: number;
   totalUsd: number;
+  paidUsd: number;
   status: BillStatus;
 }
 
@@ -344,31 +301,29 @@ export interface Payment {
   method: string;
   reference: string;
   paidAt: string;
-  actor: string;
+  status: string;
 }
 
 export interface EnergySource {
   id: string;
   homeId: string;
   name: string;
-  sourceType: 'Rooftop Solar PV' | 'Small Wind' | 'Community Solar';
+  sourceType: string;
   capacityKw: number;
-  currentOutputKw: number;
   todayGenerationKwh: number;
-  status: ConnectionStatus;
+  status: string;
   installedAt: string;
 }
 
 export interface Inverter {
   id: string;
   homeId: string;
-  sourceId: string;
   model: string;
   ratedKw: number;
   efficiencyPct: number;
-  mode: 'Grid-Tie' | 'Self-Consumption' | 'Backup Reserve' | 'Offline';
+  mode: string;
+  gridStatus: string;
   status: ConnectionStatus;
-  temperatureC: number;
 }
 
 export interface StorageUnit {
@@ -377,10 +332,10 @@ export interface StorageUnit {
   name: string;
   capacityKwh: number;
   stateOfChargePct: number;
-  powerKw: number;
-  mode: 'Charging' | 'Discharging' | 'Idle';
-  healthPct: number;
-  cycles: number;
+  health: string;
+  mode: string;
+  maxChargeKw: number;
+  maxDischargeKw: number;
   status: ConnectionStatus;
 }
 
@@ -388,24 +343,21 @@ export interface DerTelemetry {
   id: string;
   homeId: string;
   timestamp: string;
-  hourLabel: string;
-  solarKw: number;
-  loadKw: number;
-  batterySocPct: number;
-  gridImportKw: number;
-  gridExportKw: number;
+  generatedKwh: number;
+  storedKwh: number;
+  dischargedKwh: number;
+  feedInKwh: number;
 }
 
 export interface DeviceMaintenance {
   id: string;
   homeId: string;
   deviceId: string;
-  maintenanceType: 'Inspection' | 'Calibration' | 'Filter Replacement' | 'Repair' | 'Cleaning';
+  maintenanceType: 'Repair' | 'Inspection' | 'Replacement';
   description: string;
   scheduledDate: string;
   completedDate: string | null;
   costUsd: number;
-  technician: string;
   status: MaintenanceStatus;
 }
 
@@ -415,7 +367,6 @@ export interface FirmwareUpdate {
   deviceId: string;
   currentVersion: string;
   targetVersion: string;
-  releaseNotes: string;
   status: FirmwareStatus;
   lastAttemptAt: string | null;
   resultNote: string;
@@ -425,7 +376,7 @@ export interface SystemEvent {
   id: string;
   homeId: string;
   timestamp: string;
-  eventType: 'Hub Connectivity' | 'Demand Response' | 'Telemetry Sync' | 'Tariff Update' | 'Firmware Service';
+  eventType: string;
   severity: AlertSeverity;
   source: string;
   description: string;
@@ -437,11 +388,11 @@ export interface AuditLog {
   homeId: string;
   timestamp: string;
   actor: string;
-  actorRole: UserRole;
+  actorRole: string;
   actionType: string;
   entity: string;
   details: string;
-  status: 'Success' | 'Denied' | 'Demo Note';
+  status: 'Success' | 'Failure';
 }
 
 export interface ShemsDatabase {
@@ -459,10 +410,8 @@ export interface ShemsDatabase {
   deviceStateHistory: DeviceStateHistory[];
   deviceCommands: DeviceCommand[];
   energyMeters: EnergyMeter[];
-  meterReadings: MeterReading[];
   energyReadings: EnergyReading[];
   automationRules: AutomationRule[];
-  automationExecutions: AutomationExecution[];
   scenes: Scene[];
   schedules: Schedule[];
   alerts: AlertNotification[];

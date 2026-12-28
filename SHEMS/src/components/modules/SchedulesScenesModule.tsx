@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { createId } from '../../lib/format';
+import { RecordOp } from '../../lib/api';
+import { ActionDraft, ActionEditor, actionColumns, checkActions, newAction } from '../ui/ActionEditor';
 import { canActivateScene, getPermissions } from '../../lib/permissions';
 import { Scene, Schedule } from '../../types/shems';
 import {
@@ -19,9 +20,12 @@ import {
 } from '../ui/Primitives';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const FULL_DAY: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
+const clearSchedule = (id: string): RecordOp[] => ['schedule_day', 'schedule_scene'].map((table) => ({ type: 'delete', table, key: { schedule_id: id }, optional: true }));
 
 export function SchedulesScenesModule() {
-  const { db, selectedHome, activeRole, updateDb, activateSceneById, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords, activateSceneById, account } = useShems();
   const perms = getPermissions(activeRole);
   const [tab, setTab] = useState<'scenes' | 'schedules'>('scenes');
 
@@ -30,120 +34,75 @@ export function SchedulesScenesModule() {
   const [deleteTarget, setDeleteTarget] = useState<{ kind: 'scene' | 'schedule'; id: string; name: string } | null>(null);
   const [formError, setFormError] = useState('');
 
-  const [sceneForm, setSceneForm] = useState({ name: '', description: '', deviceId: '', summary: 'Turn On · 50%' });
-  const [scheduleForm, setScheduleForm] = useState<{ name: string; sceneId: string; time: string; days: string[] }>({
+  const [sceneForm, setSceneForm] = useState<{ name: string; description: string; enabled: boolean; actions: ActionDraft[] }>({ name: '', description: '', enabled: true, actions: [] });
+  const [scheduleForm, setScheduleForm] = useState<{ name: string; sceneId: string; time: string; endTime: string; days: string[] }>({
     name: '',
     sceneId: '',
     time: '07:00',
+    endTime: '07:05',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
   });
 
   const scenes = useMemo(() => db.scenes.filter((s) => s.homeId === selectedHome.id), [db.scenes, selectedHome.id]);
   const schedules = useMemo(() => db.schedules.filter((s) => s.homeId === selectedHome.id), [db.schedules, selectedHome.id]);
-  const devices = useMemo(() => db.devices.filter((d) => d.homeId === selectedHome.id), [db.devices, selectedHome.id]);
+  const devices = useMemo(() => db.devices.filter((d) => d.homeId === selectedHome.id && d.capabilities.length > 0), [db.devices, selectedHome.id]);
 
   const openSceneModal = (editing: Scene | null = null) => {
     setFormError('');
-    setSceneForm(
-      editing
-        ? {
-            name: editing.name,
-            description: editing.description,
-            deviceId: editing.actions[0]?.deviceId ?? devices[0]?.id ?? '',
-            summary: editing.actions[0]?.summary ?? 'Turn On',
-          }
-        : { name: '', description: '', deviceId: devices[0]?.id ?? '', summary: 'Turn On · 60%' }
-    );
+    setSceneForm(editing
+      ? { name: editing.name, description: editing.description, enabled: editing.enabled, actions: editing.actions.map((a) => ({ deviceId: a.deviceId, type: a.type, value: a.type === 'SET' ? a.value : '' })) }
+      : { name: '', description: '', enabled: true, actions: [newAction(devices)] });
     setSceneModal({ open: true, editing });
   };
 
-  const saveScene = (e: React.FormEvent) => {
+  const saveScene = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sceneForm.name.trim()) {
-      setFormError('Scene name is required.');
+    const problem = !sceneForm.name.trim() ? 'Scene name is required.' : checkActions(sceneForm.actions, devices);
+    if (problem) {
+      setFormError(problem);
       return;
     }
-    const dev = devices.find((d) => d.id === sceneForm.deviceId);
-    if (sceneModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        scenes: prev.scenes.map((s) =>
-          s.id === sceneModal.editing!.id
-            ? { ...s, name: sceneForm.name.trim(), description: sceneForm.description.trim() }
-            : s
-        ),
-      }));
-      notify(`Updated scene "${sceneForm.name.trim()}".`);
-    } else {
-      const sc: Scene = {
-        id: createId('sc'),
-        homeId: selectedHome.id,
-        name: sceneForm.name.trim(),
-        description: sceneForm.description.trim() || 'Custom household scene.',
-        presetKey: 'Custom',
-        lastActivatedAt: null,
-        actions: dev
-          ? [{ deviceId: dev.id, deviceLabel: dev.name, summary: sceneForm.summary.trim() || 'On', patch: { powerOn: true } }]
-          : [],
-      };
-      updateDb((prev) => ({ ...prev, scenes: [...prev.scenes, sc] }));
-      addAuditLog({ actionType: 'Scene Created', entity: sc.name, details: 'Added custom demo scene', status: 'Success' });
-      notify(`Created scene "${sc.name}".`);
-    }
-    setSceneModal({ open: false, editing: null });
+    const { editing } = sceneModal;
+    const scene = { scene_name: sceneForm.name.trim(), description: sceneForm.description.trim(), status: sceneForm.enabled ? 'Active' : 'Disabled' };
+    const sceneId = editing ? editing.id : { ref: 0, column: 'scene_id' };
+    const actions: RecordOp[] = sceneForm.actions.map((a, i) => ({ type: 'insert', table: 'scene_action', values: { scene_id: sceneId, scene_action_id: i + 1, ...actionColumns(a, i) } }));
+    const saved = await saveRecords(editing ? 'Scene updated' : 'Scene created', editing
+      ? [{ type: 'update', table: 'scene', key: { scene_id: editing.id }, values: scene }, { type: 'delete', table: 'scene_action', key: { scene_id: editing.id }, optional: true }, ...actions]
+      : [{ type: 'insert', table: 'scene', values: { ...scene, home_id: selectedHome.id, created_by: account.id } }, ...actions], `Saved ${scene.scene_name}.`);
+    if (saved) setSceneModal({ open: false, editing: null });
   };
 
   const openScheduleModal = (editing: Schedule | null = null) => {
     setFormError('');
     setScheduleForm(
       editing
-        ? { name: editing.name, sceneId: editing.sceneId, time: editing.time, days: [...editing.days] }
-        : { name: '', sceneId: scenes[0]?.id ?? '', time: '22:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }
+        ? { name: editing.name, sceneId: editing.sceneId, time: editing.time, endTime: editing.endTime, days: [...editing.days] }
+        : { name: '', sceneId: scenes[0]?.id ?? '', time: '22:00', endTime: '22:05', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] }
     );
     setScheduleModal({ open: true, editing });
   };
 
-  const saveSchedule = (e: React.FormEvent) => {
+  const saveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!scheduleForm.name.trim() || !scheduleForm.sceneId || scheduleForm.days.length === 0) {
-      setFormError('Name, linked scene, and at least one day are required.');
+    if (!scheduleForm.name.trim() || !scheduleForm.sceneId || !scheduleForm.time || !scheduleForm.endTime || scheduleForm.days.length === 0) {
+      setFormError('Name, times, linked scene and at least one day are required.');
       return;
     }
-    if (scheduleModal.editing) {
-      updateDb((prev) => ({
-        ...prev,
-        schedules: prev.schedules.map((s) =>
-          s.id === scheduleModal.editing!.id
-            ? { ...s, name: scheduleForm.name.trim(), sceneId: scheduleForm.sceneId, time: scheduleForm.time, days: scheduleForm.days }
-            : s
-        ),
-      }));
-      notify(`Updated schedule "${scheduleForm.name.trim()}".`);
-    } else {
-      const sch: Schedule = {
-        id: createId('sch'),
-        homeId: selectedHome.id,
-        name: scheduleForm.name.trim(),
-        sceneId: scheduleForm.sceneId,
-        time: scheduleForm.time,
-        days: scheduleForm.days,
-        enabled: true,
-        lastRunAt: null,
-      };
-      updateDb((prev) => ({ ...prev, schedules: [...prev.schedules, sch] }));
-      addAuditLog({ actionType: 'Schedule Created', entity: sch.name, details: `${sch.time} (${sch.days.join(', ')})`, status: 'Success' });
-      notify(`Added schedule "${sch.name}".`);
-    }
-    setScheduleModal({ open: false, editing: null });
+    const { editing } = scheduleModal;
+    const schedule = { schedule_name: scheduleForm.name.trim(), start_time: scheduleForm.time, end_time: scheduleForm.endTime, recurrence_type: scheduleForm.days.length === 7 ? 'Daily' : 'Weekly' };
+    const scheduleId = editing ? editing.id : { ref: 0, column: 'schedule_id' };
+    const children: RecordOp[] = [
+      { type: 'insert', table: 'schedule_scene', values: { schedule_id: scheduleId, scene_id: scheduleForm.sceneId } },
+      ...scheduleForm.days.map((d): RecordOp => ({ type: 'insert', table: 'schedule_day', values: { schedule_id: scheduleId, day_of_week: FULL_DAY[d] } })),
+    ];
+    const saved = await saveRecords(editing ? 'Schedule updated' : 'Schedule created', editing
+      ? [{ type: 'update', table: 'schedule', key: { schedule_id: editing.id }, values: schedule }, ...clearSchedule(editing.id), ...children]
+      : [{ type: 'insert', table: 'schedule', values: { ...schedule, status: 'Active', home_id: selectedHome.id, created_by: account.id } }, ...children], `Saved ${schedule.schedule_name}.`);
+    if (saved) setScheduleModal({ open: false, editing: null });
   };
 
-  const toggleSchedule = (sch: Schedule, next: boolean) => {
-    updateDb((prev) => ({
-      ...prev,
-      schedules: prev.schedules.map((s) => (s.id === sch.id ? { ...s, enabled: next } : s)),
-    }));
-    notify(`Schedule "${sch.name}" ${next ? 'enabled' : 'disabled'}.`);
-  };
+  const toggleSchedule = (sch: Schedule, next: boolean) =>
+    saveRecords('Schedule status', [{ type: 'update', table: 'schedule', key: { schedule_id: sch.id }, values: { status: next ? 'Active' : 'Disabled' } }], `${sch.name} ${next ? 'enabled' : 'disabled'}.`);
 
   const toggleDay = (day: string) => {
     setScheduleForm((prev) => ({
@@ -152,22 +111,12 @@ export function SchedulesScenesModule() {
     }));
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    if (deleteTarget.kind === 'scene') {
-      updateDb((prev) => ({
-        ...prev,
-        scenes: prev.scenes.filter((s) => s.id !== deleteTarget.id),
-        schedules: prev.schedules.filter((sch) => sch.sceneId !== deleteTarget.id),
-      }));
-      notify(`Deleted scene "${deleteTarget.name}".`);
-    } else {
-      updateDb((prev) => ({
-        ...prev,
-        schedules: prev.schedules.filter((s) => s.id !== deleteTarget.id),
-      }));
-      notify(`Deleted schedule "${deleteTarget.name}".`);
-    }
+    const { kind, id, name } = deleteTarget;
+    await saveRecords(kind === 'scene' ? 'Scene deleted' : 'Schedule deleted', kind === 'scene'
+      ? [{ type: 'delete', table: 'scene_action', key: { scene_id: id }, optional: true }, { type: 'delete', table: 'scene', key: { scene_id: id } }]
+      : [...clearSchedule(id), { type: 'delete', table: 'schedule', key: { schedule_id: id } }], `Deleted ${name}.`);
     setDeleteTarget(null);
   };
 
@@ -175,10 +124,10 @@ export function SchedulesScenesModule() {
     <div>
       <PageHeader
         title="Schedules & Scenes"
-        subtitle="Activate multi-device presets in demo mode and manage recurring time schedules."
+        subtitle="Scenes change several devices at once. Schedules are stored in the database; nothing runs them automatically yet."
         actions={
           tab === 'scenes' ? (
-            <Button variant="primary" disabled={!perms.canManageSchedules} onClick={() => openSceneModal(null)}>
+            <Button variant="primary" disabled={!perms.canManageSchedules || devices.length === 0} onClick={() => openSceneModal(null)}>
               <Plus className="w-3.5 h-3.5" />
               New Scene
             </Button>
@@ -210,17 +159,17 @@ export function SchedulesScenesModule() {
       {tab === 'scenes' ? (
         scenes.length === 0 ? (
           <Panel>
-            <EmptyState title="No scenes defined" description="Create a scene preset such as Home, Away, Sleep, Movie, or Eco." />
+            <EmptyState title="No scenes defined" description="Create a scene to change several devices at once." />
           </Panel>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {scenes.map((scene) => {
-              const allowed = canActivateScene(activeRole, scene.presetKey);
+              const allowed = canActivateScene(activeRole) && scene.enabled;
               return (
                 <Panel
                   key={scene.id}
                   title={scene.name}
-                  subtitle={`${scene.actions.length} device actions · ${scene.lastActivatedAt ? `Last run ${scene.lastActivatedAt}` : 'Not activated yet'}`}
+                  subtitle={`${scene.actions.length} device actions${scene.enabled ? '' : ' · Disabled'}`}
                 >
                   <p className="text-sm text-slate-600">{scene.description}</p>
                   <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
@@ -236,7 +185,7 @@ export function SchedulesScenesModule() {
                       size="sm"
                       variant="primary"
                       disabled={!allowed}
-                      title={allowed ? `Activate ${scene.name}` : `Restricted for ${activeRole} role`}
+                      title={allowed ? `Activate ${scene.name}` : (scene.enabled ? `Restricted for ${activeRole} role` : 'This scene is disabled')}
                       onClick={() => activateSceneById(scene.id)}
                     >
                       Activate Scene
@@ -261,7 +210,7 @@ export function SchedulesScenesModule() {
           </div>
         )
       ) : (
-        <Panel title="Recurring Schedules" subtitle="Demo schedule entries linked to household scenes" noPadding>
+        <Panel title="Recurring Schedules" subtitle="Each schedule runs one scene on the chosen days" noPadding>
           {schedules.length === 0 ? (
             <EmptyState title="No schedules created" description="Add a recurring schedule to automatically apply a scene on selected days." />
           ) : (
@@ -284,7 +233,7 @@ export function SchedulesScenesModule() {
                       <tr key={sch.id} className="hover:bg-slate-50/70">
                         <td className="px-5 py-3">
                           <p className="font-medium text-slate-900">{sch.name}</p>
-                          <p className="text-[11px] font-mono text-slate-400">Last run: {sch.lastRunAt ?? 'Never'}</p>
+                          <p className="text-[11px] font-mono text-slate-400">{sch.recurrence}, until {sch.endTime}</p>
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums text-slate-800">{sch.time}</td>
                         <td className="px-4 py-3 text-xs text-slate-600">{sch.days.join(', ')}</td>
@@ -337,20 +286,8 @@ export function SchedulesScenesModule() {
           <Field label="Description">
             <textarea rows={2} className={inputClass} value={sceneForm.description} onChange={(e) => setSceneForm({ ...sceneForm, description: e.target.value })} />
           </Field>
-          {!sceneModal.editing && devices.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Initial Device">
-                <select className={inputClass} value={sceneForm.deviceId} onChange={(e) => setSceneForm({ ...sceneForm, deviceId: e.target.value })}>
-                  {devices.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Action Summary">
-                <input type="text" className={inputClass} value={sceneForm.summary} onChange={(e) => setSceneForm({ ...sceneForm, summary: e.target.value })} />
-              </Field>
-            </div>
-          )}
+          <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={sceneForm.enabled} onChange={(e) => setSceneForm({ ...sceneForm, enabled: e.target.checked })} />Scene can be activated</label>
+          <ActionEditor devices={devices} actions={sceneForm.actions} onChange={(actions) => setSceneForm({ ...sceneForm, actions })} />
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setSceneModal({ open: false, editing: null })}>Cancel</Button>
@@ -370,9 +307,10 @@ export function SchedulesScenesModule() {
             <input type="text" className={inputClass} value={scheduleForm.name} onChange={(e) => setScheduleForm({ ...scheduleForm, name: e.target.value })} placeholder="e.g., Late Night Eco" />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Time">
+            <Field label="Starts">
               <input type="time" className={inputClass} value={scheduleForm.time} onChange={(e) => setScheduleForm({ ...scheduleForm, time: e.target.value })} />
             </Field>
+            <Field label="Ends"><input type="time" className={inputClass} value={scheduleForm.endTime} onChange={(e) => setScheduleForm({ ...scheduleForm, endTime: e.target.value })} /></Field>
             <Field label="Linked Scene">
               <select className={inputClass} value={scheduleForm.sceneId} onChange={(e) => setScheduleForm({ ...scheduleForm, sceneId: e.target.value })}>
                 {scenes.map((s) => (
@@ -414,7 +352,7 @@ export function SchedulesScenesModule() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`Delete ${deleteTarget?.kind}?`}
-        message={`Delete "${deleteTarget?.name}" from local demo storage?`}
+        message={`Delete "${deleteTarget?.name}" ? This cannot be undone.`}
         confirmLabel="Delete"
         destructive
         onCancel={() => setDeleteTarget(null)}

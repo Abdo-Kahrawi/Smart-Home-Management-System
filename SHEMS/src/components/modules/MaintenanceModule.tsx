@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { createId, formatCurrency, nowTimestamp } from '../../lib/format';
+import { formatCurrency, today } from '../../lib/format';
 import { getPermissions } from '../../lib/permissions';
 import { DeviceMaintenance, FirmwareUpdate, MaintenanceStatus } from '../../types/shems';
 import {
@@ -17,7 +17,7 @@ import {
 } from '../ui/Primitives';
 
 export function MaintenanceModule() {
-  const { db, selectedHome, activeRole, updateDb, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords } = useShems();
   const perms = getPermissions(activeRole);
   const [tab, setTab] = useState<'maintenance' | 'firmware'>('maintenance');
 
@@ -28,9 +28,9 @@ export function MaintenanceModule() {
     deviceId: '',
     maintenanceType: 'Inspection' as DeviceMaintenance['maintenanceType'],
     description: '',
-    scheduledDate: '2027-01-10',
-    costUsd: '95',
-    technician: 'Ravi Nair',
+    scheduledDate: today(),
+    costUsd: '0',
+    completedDate: '',
     status: 'Scheduled' as MaintenanceStatus,
   });
 
@@ -45,9 +45,9 @@ export function MaintenanceModule() {
       deviceId: devices[0]?.id ?? '',
       maintenanceType: 'Inspection',
       description: '',
-      scheduledDate: '2027-01-10',
-      costUsd: '95',
-      technician: 'Ravi Nair',
+      scheduledDate: today(),
+      costUsd: '0',
+      completedDate: '',
       status: 'Scheduled',
     });
     setModalOpen(true);
@@ -62,90 +62,50 @@ export function MaintenanceModule() {
       description: job.description,
       scheduledDate: job.scheduledDate,
       costUsd: String(job.costUsd),
-      technician: job.technician,
+      completedDate: job.completedDate ?? '',
       status: job.status,
     });
     setModalOpen(true);
   };
 
-  const saveJob = (e: React.FormEvent) => {
+  const saveJob = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.deviceId || !form.description.trim()) {
       setFormError('Device and job description are required.');
       return;
     }
-    const costUsd = Math.max(0, Number(form.costUsd) || 0);
-    const completedDate = form.status === 'Completed' ? new Date().toISOString().slice(0, 10) : null;
-    if (editing) {
-      updateDb((prev) => ({
-        ...prev,
-        maintenanceJobs: prev.maintenanceJobs.map((j) =>
-          j.id === editing.id
-            ? { ...j, ...form, costUsd, description: form.description.trim(), completedDate: completedDate ?? j.completedDate }
-            : j
-        ),
-      }));
-      addAuditLog({ actionType: 'Maintenance Updated', entity: form.maintenanceType, details: `Status set to ${form.status}`, status: 'Success' });
-      notify('Maintenance record updated.');
-    } else {
-      const job: DeviceMaintenance = {
-        id: createId('mnt'),
-        homeId: selectedHome.id,
-        deviceId: form.deviceId,
-        maintenanceType: form.maintenanceType,
-        description: form.description.trim(),
-        scheduledDate: form.scheduledDate,
-        completedDate,
-        costUsd,
-        technician: form.technician.trim() || 'Assigned Installer',
-        status: form.status,
-      };
-      updateDb((prev) => ({ ...prev, maintenanceJobs: [job, ...prev.maintenanceJobs] }));
-      addAuditLog({ actionType: 'Maintenance Scheduled', entity: job.maintenanceType, details: job.description, status: 'Success' });
-      notify('Added demo maintenance job.');
-    }
-    setModalOpen(false);
-  };
-
-  const simulateFirmwareUpdate = (fw: FirmwareUpdate) => {
-    const ts = nowTimestamp();
-    const dev = devices.find((d) => d.id === fw.deviceId);
-    if (dev?.status === 'Offline') {
-      updateDb((prev) => ({
-        ...prev,
-        firmwareUpdates: prev.firmwareUpdates.map((f) =>
-          f.id === fw.id ? { ...f, status: 'Failed', lastAttemptAt: ts, resultNote: 'Device unreachable (offline in demo data).' } : f
-        ),
-      }));
-      notify(`Firmware update simulated failure: ${dev.name} is offline.`, 'warning');
+    const done = form.status === 'Completed';
+    if (!form.scheduledDate || (done && (!form.completedDate || form.completedDate < form.scheduledDate))) {
+      setFormError('Enter the scheduled date, and a completion date on or after it for completed work.');
       return;
     }
+    const values = {
+      device_id: form.deviceId, maintenance_type: form.maintenanceType, description: form.description.trim(), scheduled_date: form.scheduledDate,
+      completed_date: done ? form.completedDate : null, cost: Math.max(0, Number(form.costUsd) || 0), status: form.status,
+    };
+    const saved = editing
+      ? await saveRecords('Maintenance updated', [{ type: 'update', table: 'device_maintenance', key: { maintenance_id: editing.id }, values }], 'Maintenance job updated.')
+      : await saveRecords('Maintenance scheduled', [{ type: 'insert', table: 'device_maintenance', values }], 'Maintenance job added.');
+    if (saved) setModalOpen(false);
+  };
 
-    updateDb((prev) => ({
-      ...prev,
-      firmwareUpdates: prev.firmwareUpdates.map((f) =>
-        f.id === fw.id
-          ? { ...f, currentVersion: f.targetVersion, status: 'Up to Date', lastAttemptAt: ts, resultNote: 'Simulated install completed successfully.' }
-          : f
-      ),
-      devices: prev.devices.map((d) =>
-        d.id === fw.deviceId ? { ...d, firmwareVersion: fw.targetVersion, lastUpdated: ts } : d
-      ),
-    }));
-    addAuditLog({
-      actionType: 'Firmware Update (Demo)',
-      entity: dev?.name ?? fw.deviceId,
-      details: `Simulated update ${fw.currentVersion} → ${fw.targetVersion}`,
-      status: 'Demo Note',
-    });
-    notify(`Simulated firmware update to v${fw.targetVersion} for ${dev?.name ?? fw.deviceId}.`, 'success');
+  const removeJob = async () => {
+    if (editing && await saveRecords('Maintenance deleted', [{ type: 'delete', table: 'device_maintenance', key: { maintenance_id: editing.id } }], 'Maintenance job deleted.')) setModalOpen(false);
+  };
+
+  const markInstalled = (fw: FirmwareUpdate) => {
+    const [firmware_id, device_id, update_num] = fw.id.split('-');
+    return saveRecords('Firmware installed', [
+      { type: 'update', table: 'firmware_update', key: { firmware_id, device_id, update_num }, values: { status: 'Successful', completed_at: new Date().toISOString() } },
+      { type: 'update', table: 'device', key: { device_id }, values: { firmware_version: fw.targetVersion } },
+    ], `Firmware ${fw.targetVersion} recorded.`);
   };
 
   return (
     <div>
       <PageHeader
         title="Maintenance & Firmware"
-        subtitle={`Track device servicing records and simulated firmware rollout status for ${selectedHome.name}.`}
+        subtitle={`Service jobs and firmware for devices in ${selectedHome.name}.`}
         actions={
           tab === 'maintenance' ? (
             <Button
@@ -174,9 +134,9 @@ export function MaintenanceModule() {
       </div>
 
       {tab === 'maintenance' ? (
-        <Panel title="Device Maintenance Records" subtitle="Schema: DeviceMaintenance" noPadding>
+        <Panel title="Device Maintenance Records" noPadding>
           {jobs.length === 0 ? (
-            <EmptyState title="No maintenance records" description="Add a demo inspection, calibration, filter replacement, or repair job." />
+            <EmptyState title="No maintenance records" description="Add an inspection, repair or replacement." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -186,7 +146,7 @@ export function MaintenanceModule() {
                     <th className="text-left font-medium px-4 py-2.5">Type</th>
                     <th className="text-left font-medium px-4 py-2.5">Scheduled</th>
                     <th className="text-left font-medium px-4 py-2.5">Completed</th>
-                    <th className="text-right font-medium px-4 py-2.5">Cost (USD)</th>
+                    <th className="text-right font-medium px-4 py-2.5">Cost</th>
                     <th className="text-left font-medium px-4 py-2.5">Status</th>
                     {perms.canManageMaintenance && <th className="text-right font-medium px-5 py-2.5">Action</th>}
                   </tr>
@@ -198,7 +158,7 @@ export function MaintenanceModule() {
                       <tr key={job.id} className="hover:bg-slate-50/70">
                         <td className="px-5 py-3">
                           <p className="font-medium text-slate-900">{dev?.name ?? job.deviceId}</p>
-                          <p className="text-xs text-slate-500">{job.description} · {job.technician}</p>
+                          <p className="text-xs text-slate-500">{job.description}</p>
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-700">{job.maintenanceType}</td>
                         <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-600">{job.scheduledDate}</td>
@@ -221,7 +181,7 @@ export function MaintenanceModule() {
           )}
         </Panel>
       ) : (
-        <Panel title="Firmware Version & Update History" subtitle="Schema: FirmwareUpdate (simulated rollout only)" noPadding>
+        <Panel title="Latest firmware update per device" noPadding>
           {firmware.length === 0 ? (
             <EmptyState title="No firmware entries" description="No firmware update records exist for this home." />
           ) : (
@@ -239,12 +199,11 @@ export function MaintenanceModule() {
                 <tbody className="divide-y divide-slate-100">
                   {firmware.map((fw) => {
                     const dev = devices.find((d) => d.id === fw.deviceId);
-                    const needsUpdate = fw.currentVersion !== fw.targetVersion;
+                    const needsUpdate = fw.status !== 'Up to Date';
                     return (
                       <tr key={fw.id} className="hover:bg-slate-50/70">
                         <td className="px-5 py-3">
                           <p className="font-medium text-slate-900">{dev?.name ?? fw.deviceId}</p>
-                          <p className="text-xs text-slate-500">{fw.releaseNotes}</p>
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-800 whitespace-nowrap">
                           v{fw.currentVersion}
@@ -261,9 +220,9 @@ export function MaintenanceModule() {
                               size="sm"
                               variant="secondary"
                               disabled={!perms.canManageFirmware}
-                              onClick={() => simulateFirmwareUpdate(fw)}
+                              onClick={() => markInstalled(fw)}
                             >
-                              Simulate Update
+                              Mark installed
                             </Button>
                           ) : (
                             <span className="text-xs text-slate-400">Current</span>
@@ -295,14 +254,14 @@ export function MaintenanceModule() {
                 value={form.maintenanceType}
                 onChange={(e) => setForm({ ...form, maintenanceType: e.target.value as DeviceMaintenance['maintenanceType'] })}
               >
-                {['Inspection', 'Calibration', 'Filter Replacement', 'Repair', 'Cleaning'].map((t) => (
+                {['Inspection', 'Repair', 'Replacement'].map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </Field>
             <Field label="Status">
               <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as MaintenanceStatus })}>
-                {['Scheduled', 'In Progress', 'Completed', 'Cancelled'].map((s) => (
+                {['Scheduled', 'Completed'].map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
@@ -315,15 +274,16 @@ export function MaintenanceModule() {
             <Field label="Scheduled Date">
               <input type="date" className={inputClass} value={form.scheduledDate} onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} />
             </Field>
-            <Field label="Cost (USD)">
+            <Field label="Cost (EGP)">
               <input type="number" min={0} step="0.01" className={inputClass} value={form.costUsd} onChange={(e) => setForm({ ...form, costUsd: e.target.value })} />
             </Field>
-            <Field label="Technician">
-              <input type="text" className={inputClass} value={form.technician} onChange={(e) => setForm({ ...form, technician: e.target.value })} />
-            </Field>
+            {form.status === 'Completed' && <Field label="Completed Date">
+              <input type="date" className={inputClass} value={form.completedDate} onChange={(e) => setForm({ ...form, completedDate: e.target.value })} />
+            </Field>}
           </div>
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
+            {editing && <Button variant="ghost" className="mr-auto" onClick={removeJob}><span className="text-rose-600">Delete job</span></Button>}
             <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary">Save Job</Button>
           </div>

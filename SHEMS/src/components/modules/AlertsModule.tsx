@@ -6,7 +6,7 @@ import { AlertSeverity } from '../../types/shems';
 import { Button, EmptyState, PageHeader, Panel, SegmentedTabs, StatusText } from '../ui/Primitives';
 
 export function AlertsModule() {
-  const { db, selectedHome, activeRole, updateDb, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords } = useShems();
   const perms = getPermissions(activeRole);
 
   const [severityFilter, setSeverityFilter] = useState<'All' | AlertSeverity>('All');
@@ -28,27 +28,21 @@ export function AlertsModule() {
     });
   }, [homeAlerts, severityFilter, statusFilter]);
 
-  const markRead = (id: string, nextRead: boolean) => {
-    updateDb((prev) => ({
-      ...prev,
-      alerts: prev.alerts.map((a) => (a.id === id ? { ...a, read: nextRead } : a)),
-    }));
-  };
+  const setStatus = (id: string, status: 'New' | 'Read' | 'Resolved') =>
+    saveRecords('Alert status', [{ type: 'update', table: 'alert', key: { alert_id: id }, values: { status } }], `Alert marked as ${status.toLowerCase()}.`);
 
-  const markAllRead = () => {
-    updateDb((prev) => ({
-      ...prev,
-      alerts: prev.alerts.map((a) => (a.homeId === selectedHome.id ? { ...a, read: true } : a)),
-    }));
-    addAuditLog({ actionType: 'Alerts Acknowledged', entity: selectedHome.name, details: 'Marked all notifications as read', status: 'Success' });
-    notify('All notifications marked as read.');
-  };
+  const markAllRead = () =>
+    saveRecords(
+      'Alerts read',
+      homeAlerts.filter((a) => !a.read).slice(0, 60).map((a) => ({ type: 'update' as const, table: 'alert', key: { alert_id: a.id }, values: { status: 'Read' } })),
+      'Alerts marked as read.'
+    );
 
   return (
     <div>
       <PageHeader
         title="Alerts & Notifications"
-        subtitle={`${unreadCount} unread sample notifications for ${selectedHome.name}.`}
+        subtitle={`${unreadCount} unread alerts for ${selectedHome.name}.`}
         actions={
           <Button
             variant="secondary"
@@ -85,7 +79,7 @@ export function AlertsModule() {
         />
       </div>
 
-      <Panel noPadding title="Notification Feed" subtitle="Demo alerts for high energy demand, device offline events, and system notices">
+      <Panel noPadding title="Notification Feed" subtitle="High consumption and device failures">
         {filtered.length === 0 ? (
           <EmptyState
             title="No notifications match your filters"
@@ -118,14 +112,15 @@ export function AlertsModule() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {alert.resolved ? <StatusText status="Resolved" className="text-xs" /> : <><Button size="sm" variant="ghost" disabled={!perms.canAcknowledgeAlerts} onClick={() => setStatus(alert.id, 'Resolved')}>Resolve</Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={!perms.canAcknowledgeAlerts}
-                    onClick={() => markRead(alert.id, !alert.read)}
+                    onClick={() => setStatus(alert.id, alert.read ? 'New' : 'Read')}
                   >
                     {alert.read ? 'Mark Unread' : 'Mark Read'}
-                  </Button>
+                  </Button></>}
                 </div>
               </li>
             ))}

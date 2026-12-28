@@ -1,22 +1,27 @@
-import 'dotenv/config';
 import pg from 'pg';
+import { prepareAppDatabase } from './app-database.js';
 import { createApp } from './app.js';
+import { academicDatabase, appDatabase, authSecret, databaseConfig } from './config.js';
 
-const pool = new pg.Pool({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT || 5432),
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'shems',
-  max: 5,
-  connectionTimeoutMillis: 5000,
-  idleTimeoutMillis: 10000,
-});
+try {
+  await prepareAppDatabase();
+} catch (error) {
+  const reason = error.code === 'ECONNREFUSED' ? 'PostgreSQL is not running (for Docker: docker start shems-db).'
+    : error.code === '3D000' ? `Database ${academicDatabase} does not exist. See database/README.md.` : error.message;
+  console.error('SHEMS could not start: ' + reason);
+  process.exit(1);
+}
 
-pool.on('error', error => console.error('PostgreSQL pool error:', error.code || 'unknown'));
+const open = (database, max) => {
+  const pool = new pg.Pool({ ...databaseConfig, database, max, idleTimeoutMillis: 10000 });
+  pool.on('error', error => console.error('PostgreSQL pool error:', error.code || 'unknown'));
+  return pool;
+};
+const academicPool = open(academicDatabase, 3);
+const pool = open(appDatabase, 8);
 
 async function executeQuery(sql) {
-  const client = await pool.connect();
+  const client = await academicPool.connect();
   try {
     await client.query('BEGIN READ ONLY');
     await client.query("SET LOCAL TIME ZONE 'Africa/Cairo'");
@@ -33,16 +38,21 @@ async function executeQuery(sql) {
   }
 }
 
-const app = createApp({ executeQuery });
+const app = createApp({ pool, authSecret: authSecret(), executeQuery });
 const port = Number(process.env.PORT || 4000);
-const host = '127.0.0.1'; // Local academic demo, not a public authenticated service.
+const host = '127.0.0.1'; // Local academic demo, not a public service.
 const server = app.listen(port, host, () => console.log('SHEMS: http://' + host + ':' + port));
+server.on('error', error => {
+  console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. SHEMS may already be running.` : error.message);
+  process.exit(1);
+});
 
 async function shutdown() {
   server.close(async () => {
-    await pool.end().catch(() => {});
+    await Promise.all([pool.end(), academicPool.end()]).catch(() => {});
     process.exit(0);
   });
+  server.closeIdleConnections();
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);

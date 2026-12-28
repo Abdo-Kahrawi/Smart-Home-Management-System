@@ -6,12 +6,12 @@
     <title>SHEMS — Smart Home Energy Management System</title>
     <meta
       name="description"
-      content="University software project frontend demonstrating smart home energy monitoring, device control, automations, tariffs, billing, solar and storage, maintenance, and role-based access using local sample data."
+      content="Smart home energy monitoring, device control, billing and role-based access on a PostgreSQL database."
     />
     <meta property="og:title" content="SHEMS — Smart Home Energy Management System" />
     <meta
       property="og:description"
-      content="Smart Home Energy Management System frontend prototype with local demo data."
+      content="Smart Home Energy Management System on PostgreSQL."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -21,6 +21,13 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Runs before first paint so the page does not flash the wrong theme.
+      try {
+        var saved = localStorage.getItem('shems_theme');
+        document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
     <div id="root"></div>

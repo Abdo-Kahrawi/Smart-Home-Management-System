@@ -20,6 +20,10 @@ The table above records the original run, before `energy_usage_session` changed 
 
 The isolated integration run used PGlite 0.6.3 (PostgreSQL 19.0 WASM) through its TCP socket adapter, with the default test database name substituted only in the test's in-memory copy of SQL guard expressions. The PostgreSQL 18 scripts target `shems`.
 
-There was a non-blocking Vite future-config-loader warning from the original Vite configuration. No browser interaction or full dashboard CRUD integration was tested; the dashboard is still a local demo. Running with the author's actual PostgreSQL 18 server requires the correct local .env configuration.
+There was a non-blocking Vite future-config-loader warning from the original Vite configuration. No browser interaction or dashboard CRUD was tested in that run, which predates the connected dashboard. Running with the author's actual PostgreSQL 18 server requires the correct local .env configuration.
 
 The test used separate temporary PGlite dependencies, which are not required or bundled by this project. Real PostgreSQL 18 execution evidence should be captured locally in database/evidence/.
+
+## Connected dashboard
+
+`access.integration.test.js` runs against a temporary copy of `shems` in PostgreSQL. It covers sign-in, lockout, two-step codes, what each role can read and change, INSERT, UPDATE and DELETE, transactions, and direct SQL as the restricted role. Run it with `npm test`.

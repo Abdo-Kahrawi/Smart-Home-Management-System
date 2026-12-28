@@ -18,6 +18,13 @@ This folder contains the database implementation of the Smart Home Energy Manage
 | 4 | [05_sql_query_optimization.sql](05_sql_query_optimization.sql) | Compares five original and rewritten queries using EXPLAIN ANALYZE, validates exact equivalence, and produces a measurement report. |
 | 5 | [06_final_validation.sql](06_final_validation.sql) | Checks 17 schema, fixture, query and optimization expectations. |
 
+The server also runs two scripts on its working copy, `shems_app`. Do not run them on `shems`:
+
+| Script | Purpose |
+|---|---|
+| [07_authentication_access_control.sql](07_authentication_access_control.sql) | Restricted role, sessions, privileges and row-level security policies. |
+| [08_data_dictionary.sql](08_data_dictionary.sql) | A description for every table and column. [DATA_DICTIONARY.md](DATA_DICTIONARY.md) is generated from them. |
+
 The database itself is created manually in pgAdmin, which is why the SQL filenames start at 02. These five files replace the earlier incremental table-creation example; no additional script is required.
 
 ## Expected validation results
@@ -59,5 +66,5 @@ Execution costs and timings are measured on the local PostgreSQL server. A rewri
 
 - The academic relation USER is implemented as `app_user` to avoid conflict with the SQL keyword.
 - Timestamps use Africa/Cairo for the demo data.
-- Sample passwords are intentionally unusable demo placeholders. The data and prices are synthetic. Never upload real credentials, connection strings or personal data.
+- Sample passwords in `shems` are intentionally unusable placeholders. The server sets a demo password in its working copy only. The data and prices are synthetic. Never upload real credentials, connection strings or personal data.
 - If the existing repository already contains `relational_algebra/`, keep it. This folder complements that milestone, not replaces it.

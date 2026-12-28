@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Play, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useShems } from '../../context/ShemsContext';
-import { createId, nowTimestamp } from '../../lib/format';
+import { RecordOp } from '../../lib/api';
+import { ActionDraft, ActionEditor, actionColumns, checkActions, newAction } from '../ui/ActionEditor';
 import { getPermissions } from '../../lib/permissions';
-import { ActionType, AutomationAction, AutomationRule, TriggerType } from '../../types/shems';
+import { AutomationRule, TriggerType } from '../../types/shems';
 import {
   Button,
   ConfirmDialog,
@@ -17,16 +18,23 @@ import {
   ToggleSwitch,
 } from '../ui/Primitives';
 
-const TRIGGER_TYPES: TriggerType[] = [
-  'Time',
-  'Device State',
-  'Energy Threshold',
-  'Tariff Period',
-  'Demand-Response Event',
-];
+interface RuleForm {
+  name: string;
+  description: string;
+  triggerType: TriggerType;
+  operator: string;
+  threshold: string;
+  time: string;
+  actions: ActionDraft[];
+}
+
+const describeTrigger = (f: RuleForm) => (f.triggerType === 'Time' ? `Time = ${f.time}` : f.triggerType === 'Energy' ? `Home power ${f.operator} ${f.threshold} W` : `Device state ${f.operator} ${f.threshold}`);
+
+// Children first: ACTION_TRIGGER refers to both AUTOMATION_ACTION and AUTOMATION_TRIGGER.
+const clearRule = (id: string): RecordOp[] => ['action_trigger', 'automation_action', 'automation_trigger'].map((table) => ({ type: 'delete', table, key: { rule_id: id }, optional: true }));
 
 export function AutomationsModule() {
-  const { db, selectedHome, activeRole, updateDb, addAuditLog, notify } = useShems();
+  const { db, selectedHome, activeRole, saveRecords, account } = useShems();
   const perms = getPermissions(activeRole);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -34,42 +42,17 @@ export function AutomationsModule() {
   const [deleteTarget, setDeleteTarget] = useState<AutomationRule | null>(null);
   const [formError, setFormError] = useState('');
 
-  const [form, setForm] = useState<{
-    name: string;
-    description: string;
-    triggerType: TriggerType;
-    triggerCondition: string;
-    thresholdValue: string;
-    actions: { type: ActionType; targetLabel: string; parameter: string }[];
-  }>({
-    name: '',
-    description: '',
-    triggerType: 'Energy Threshold',
-    triggerCondition: 'Whole-home power > threshold',
-    thresholdValue: '6.0 kW',
-    actions: [{ type: 'Notification', targetLabel: 'Household Alert', parameter: 'Notify owner' }],
-  });
+  const devices = useMemo(() => db.devices.filter((d) => d.homeId === selectedHome.id && d.capabilities.length > 0), [db.devices, selectedHome.id]);
+  const [form, setForm] = useState<RuleForm>({ name: '', description: '', triggerType: 'Time', operator: '>', threshold: '2000', time: '18:00', actions: [] });
 
   const rules = useMemo(
     () => db.automationRules.filter((r) => r.homeId === selectedHome.id),
     [db.automationRules, selectedHome.id]
   );
-  const executions = useMemo(
-    () => db.automationExecutions.filter((e) => e.homeId === selectedHome.id).slice(0, 12),
-    [db.automationExecutions, selectedHome.id]
-  );
-
   const openCreate = () => {
     setEditing(null);
     setFormError('');
-    setForm({
-      name: '',
-      description: '',
-      triggerType: 'Energy Threshold',
-      triggerCondition: 'Whole-home power > threshold',
-      thresholdValue: '6.0 kW',
-      actions: [{ type: 'Notification', targetLabel: 'Household Alert', parameter: 'Threshold exceeded' }],
-    });
+    setForm({ name: '', description: '', triggerType: 'Time', operator: '>', threshold: '2000', time: '18:00', actions: [newAction(devices)] });
     setModalOpen(true);
   };
 
@@ -77,122 +60,40 @@ export function AutomationsModule() {
     setEditing(rule);
     setFormError('');
     setForm({
-      name: rule.name,
-      description: rule.description,
-      triggerType: rule.triggerType,
-      triggerCondition: rule.triggerCondition,
-      thresholdValue: rule.thresholdValue,
-      actions: rule.actions.map((a) => ({ type: a.type, targetLabel: a.targetLabel, parameter: a.parameter })),
+      name: rule.name, description: rule.description, triggerType: rule.triggerType, operator: rule.operator, threshold: String(rule.thresholdValue ?? 2000), time: rule.triggerTime || '18:00',
+      actions: rule.actions.map((a) => ({ deviceId: a.targetId, type: a.type, value: a.type === 'SET' ? a.value : '' })),
     });
     setModalOpen(true);
   };
 
-  const saveRule = (e: React.FormEvent) => {
+  const saveRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.triggerCondition.trim()) {
-      setFormError('Rule name and trigger condition are required.');
+    const timed = form.triggerType === 'Time';
+    const problem = !form.name.trim() ? 'Rule name is required.' : timed && !form.time ? 'Choose a time.' : !timed && (form.threshold.trim() === '' || !Number.isFinite(Number(form.threshold))) ? 'Threshold must be a number.' : checkActions(form.actions, devices);
+    if (problem) {
+      setFormError(problem);
       return;
     }
-    const builtActions: AutomationAction[] = form.actions
-      .filter((a) => a.parameter.trim())
-      .map((a, idx) => ({
-        id: createId('act'),
-        order: idx + 1,
-        type: a.type,
-        targetId: createId('tgt'),
-        targetLabel: a.targetLabel.trim() || a.type,
-        parameter: a.parameter.trim(),
-      }));
-
-    if (builtActions.length === 0) {
-      setFormError('Add at least one action.');
-      return;
-    }
-
-    if (editing) {
-      updateDb((prev) => ({
-        ...prev,
-        automationRules: prev.automationRules.map((r) =>
-          r.id === editing.id
-            ? {
-                ...r,
-                name: form.name.trim(),
-                description: form.description.trim(),
-                triggerType: form.triggerType,
-                triggerCondition: form.triggerCondition.trim(),
-                thresholdValue: form.thresholdValue.trim(),
-                actions: builtActions,
-              }
-            : r
-        ),
-      }));
-      addAuditLog({ actionType: 'Automation Updated', entity: form.name.trim(), details: `Trigger: ${form.triggerType}`, status: 'Success' });
-      notify(`Updated rule "${form.name.trim()}".`);
-    } else {
-      const rule: AutomationRule = {
-        id: createId('rule'),
-        homeId: selectedHome.id,
-        name: form.name.trim(),
-        description: form.description.trim(),
-        enabled: true,
-        triggerType: form.triggerType,
-        triggerCondition: form.triggerCondition.trim(),
-        thresholdValue: form.thresholdValue.trim(),
-        actions: builtActions,
-        lastTriggeredAt: null,
-      };
-      updateDb((prev) => ({ ...prev, automationRules: [rule, ...prev.automationRules] }));
-      addAuditLog({ actionType: 'Automation Created', entity: rule.name, details: `Trigger: ${rule.triggerType}`, status: 'Success' });
-      notify(`Created automation rule "${rule.name}" (demo only).`);
-    }
-    setModalOpen(false);
+    const rule = { automation_name: form.name.trim(), description: form.description.trim(), condition: describeTrigger(form) };
+    const ruleId = editing ? editing.id : { ref: 0, column: 'rule_id' };
+    const saved = await saveRecords(editing ? 'Automation updated' : 'Automation created', [
+      editing ? { type: 'update', table: 'automation_rule', key: { rule_id: editing.id }, values: rule } : { type: 'insert', table: 'automation_rule', values: { ...rule, status: 'Active', home_id: selectedHome.id, created_by: account.id } },
+      ...(editing ? clearRule(editing.id) : []),
+      { type: 'insert', table: 'automation_trigger', values: { rule_id: ruleId, trigger_id: 1, trigger_type: form.triggerType, operator: timed ? '=' : form.operator, threshold_value: timed ? null : Number(form.threshold), trigger_time: timed ? form.time : null } },
+      ...form.actions.flatMap((a, i): RecordOp[] => [
+        { type: 'insert', table: 'automation_action', values: { rule_id: ruleId, action_num: i + 1, ...actionColumns(a, i) } },
+        { type: 'insert', table: 'action_trigger', values: { rule_id: ruleId, trigger_id: 1, action_num: i + 1 } },
+      ]),
+    ], `Saved ${rule.automation_name}.`);
+    if (saved) setModalOpen(false);
   };
 
-  const toggleRule = (rule: AutomationRule, next: boolean) => {
-    updateDb((prev) => ({
-      ...prev,
-      automationRules: prev.automationRules.map((r) => (r.id === rule.id ? { ...r, enabled: next } : r)),
-    }));
-    addAuditLog({
-      actionType: 'Automation Toggled',
-      entity: rule.name,
-      details: next ? 'Rule enabled (demo)' : 'Rule disabled (demo)',
-      status: 'Success',
-    });
-    notify(`${rule.name} ${next ? 'enabled' : 'disabled'} in demo mode.`);
-  };
+  const toggleRule = (rule: AutomationRule, next: boolean) =>
+    saveRecords('Automation status', [{ type: 'update', table: 'automation_rule', key: { rule_id: rule.id }, values: { status: next ? 'Active' : 'Disabled' } }], `${rule.name} ${next ? 'enabled' : 'disabled'}.`);
 
-  const simulateRun = (rule: AutomationRule) => {
-    const ts = nowTimestamp();
-    const summary = rule.actions.map((a) => `${a.targetLabel}: ${a.parameter}`).join('; ');
-    updateDb((prev) => ({
-      ...prev,
-      automationRules: prev.automationRules.map((r) => (r.id === rule.id ? { ...r, lastTriggeredAt: ts } : r)),
-      automationExecutions: [
-        {
-          id: createId('ex'),
-          ruleId: rule.id,
-          homeId: rule.homeId,
-          ruleName: rule.name,
-          timestamp: ts,
-          triggerDetail: `Manual demo test (${rule.triggerType})`,
-          result: 'Success (Demo)' as const,
-          actionsSummary: summary,
-        },
-        ...prev.automationExecutions,
-      ],
-    }));
-    addAuditLog({ actionType: 'Automation Test', entity: rule.name, details: `Simulated ${rule.actions.length} actions`, status: 'Demo Note' });
-    notify(`Simulated execution of "${rule.name}". No real devices were controlled.`, 'info');
-  };
-
-  const removeRule = () => {
+  const removeRule = async () => {
     if (!deleteTarget) return;
-    updateDb((prev) => ({
-      ...prev,
-      automationRules: prev.automationRules.filter((r) => r.id !== deleteTarget.id),
-    }));
-    notify(`Deleted rule "${deleteTarget.name}".`);
+    await saveRecords('Automation deleted', [...clearRule(deleteTarget.id), { type: 'delete', table: 'automation_rule', key: { rule_id: deleteTarget.id } }], `Deleted ${deleteTarget.name}.`);
     setDeleteTarget(null);
   };
 
@@ -200,11 +101,11 @@ export function AutomationsModule() {
     <div>
       <PageHeader
         title="Automations"
-        subtitle="Define demo trigger-condition-action rules. This simulation logs test executions locally and does not control physical devices."
+        subtitle="Rules that act on devices when a condition is met. Rules are stored in the database; nothing runs them automatically yet."
         actions={
           <Button
             variant="primary"
-            disabled={!perms.canManageAutomations}
+            disabled={!perms.canManageAutomations || devices.length === 0}
             title={perms.canManageAutomations ? 'Create automation rule' : `Restricted for ${activeRole} role`}
             onClick={openCreate}
           >
@@ -219,7 +120,7 @@ export function AutomationsModule() {
           <Panel>
             <EmptyState
               title="No automation rules configured"
-              description="Create rules responding to time windows, device states, energy thresholds, tariff periods, or demand-response events."
+              description="Create a rule that starts at a time, at a power level, or on a device state."
             />
           </Panel>
         ) : (
@@ -227,7 +128,7 @@ export function AutomationsModule() {
             <Panel
               key={rule.id}
               title={rule.name}
-              subtitle={`${rule.triggerType} · ${rule.triggerCondition}${rule.thresholdValue ? ` · ${rule.thresholdValue}` : ''}`}
+              subtitle={`When ${rule.triggerCondition}`}
               actions={
                 <div className="flex items-center gap-3">
                   <StatusText status={rule.enabled ? 'Enabled' : 'Disabled'} className="text-xs" />
@@ -242,32 +143,20 @@ export function AutomationsModule() {
             >
               <p className="text-sm text-slate-600">{rule.description}</p>
               <div className="mt-4 pt-3 border-t border-slate-100">
-                <p className="text-xs font-medium text-slate-700 mb-2">Ordered Actions</p>
+                <p className="text-xs font-medium text-slate-700 mb-2">Actions</p>
                 <ol className="space-y-1.5 text-xs text-slate-700">
                   {rule.actions.map((a) => (
                     <li key={a.id} className="flex items-baseline gap-2">
                       <span className="font-mono tabular-nums text-slate-400">{a.order}.</span>
-                      <span className="font-medium text-slate-900">{a.type}</span>
+                      <span className="font-medium text-slate-900">{a.targetLabel}</span>
                       <span className="text-slate-400" aria-hidden="true">·</span>
-                      <span>{a.targetLabel} — {a.parameter}</span>
+                      <span>{a.parameter}</span>
                     </li>
                   ))}
                 </ol>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-slate-500 font-mono tabular-nums">
-                  Last run: {rule.lastTriggeredAt ?? 'Never'}
-                </span>
+              <div className="mt-4 flex justify-end">
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={!perms.canManageAutomations}
-                    onClick={() => simulateRun(rule)}
-                  >
-                    <Play className="w-3 h-3" />
-                    Test Run (Demo)
-                  </Button>
                   {perms.canManageAutomations && (
                     <>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(rule)}>Edit</Button>
@@ -282,38 +171,6 @@ export function AutomationsModule() {
           ))
         )}
       </div>
-
-      {/* Execution History */}
-      <Panel title="Demo Execution History" subtitle="Simulated trigger events logged locally" noPadding>
-        {executions.length === 0 ? (
-          <p className="p-5 text-sm text-slate-500">No execution entries recorded yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="text-left font-medium px-5 py-2.5">Timestamp</th>
-                  <th className="text-left font-medium px-4 py-2.5">Rule</th>
-                  <th className="text-left font-medium px-4 py-2.5">Trigger Detail</th>
-                  <th className="text-left font-medium px-4 py-2.5">Actions</th>
-                  <th className="text-left font-medium px-5 py-2.5">Result</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {executions.map((ex) => (
-                  <tr key={ex.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-2.5 font-mono tabular-nums text-slate-500 whitespace-nowrap">{ex.timestamp}</td>
-                    <td className="px-4 py-2.5 font-medium text-slate-900">{ex.ruleName}</td>
-                    <td className="px-4 py-2.5 text-slate-600">{ex.triggerDetail}</td>
-                    <td className="px-4 py-2.5 text-slate-600">{ex.actionsSummary}</td>
-                    <td className="px-5 py-2.5"><StatusText status={ex.result} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
 
       <Modal
         open={modalOpen}
@@ -340,106 +197,22 @@ export function AutomationsModule() {
               placeholder="Explain what this automation achieves"
             />
           </Field>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Trigger Type">
-              <select
-                className={inputClass}
-                value={form.triggerType}
-                onChange={(e) => setForm({ ...form, triggerType: e.target.value as TriggerType })}
-              >
-                {TRIGGER_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Field label="Starts on">
+              <select className={inputClass} value={form.triggerType} onChange={(e) => setForm({ ...form, triggerType: e.target.value as TriggerType })}><option>Time</option><option>Energy</option><option>Device State</option></select>
             </Field>
-            <Field label="Threshold / Window">
-              <input
-                type="text"
-                className={inputClass}
-                value={form.thresholdValue}
-                onChange={(e) => setForm({ ...form, thresholdValue: e.target.value })}
-                placeholder="e.g., 6.5 kW or 17:00 – 21:00"
-              />
-            </Field>
+            {form.triggerType === 'Time' ? (
+              <Field label="Time"><input type="time" className={inputClass} value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></Field>
+            ) : (
+              <>
+                <Field label="Comparison">
+                  <select className={inputClass} value={form.operator} onChange={(e) => setForm({ ...form, operator: e.target.value })}><option value=">">More than</option><option value="<">Less than</option><option value="=">Equal to</option></select>
+                </Field>
+                <Field label={form.triggerType === 'Energy' ? 'Power (W)' : 'Value'}><input inputMode="decimal" className={inputClass} value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} /></Field>
+              </>
+            )}
           </div>
-          <Field label="Trigger Condition">
-            <input
-              type="text"
-              className={inputClass}
-              value={form.triggerCondition}
-              onChange={(e) => setForm({ ...form, triggerCondition: e.target.value })}
-              placeholder="Describe when the rule triggers"
-            />
-          </Field>
-
-          <div className="space-y-2.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">Ordered Actions</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setForm({
-                    ...form,
-                    actions: [...form.actions, { type: 'Device Command', targetLabel: 'Selected Device', parameter: '' }],
-                  })
-                }
-                className="text-xs font-medium text-teal-700 hover:underline"
-              >
-                + Add action
-              </button>
-            </div>
-            {form.actions.map((act, idx) => (
-              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <select
-                  aria-label={`Action ${idx + 1} type`}
-                  className={`${inputClass} sm:col-span-4`}
-                  value={act.type}
-                  onChange={(e) => {
-                    const next = [...form.actions];
-                    next[idx] = { ...next[idx], type: e.target.value as ActionType };
-                    setForm({ ...form, actions: next });
-                  }}
-                >
-                  <option value="Device Command">Device Command</option>
-                  <option value="Scene Activation">Scene Activation</option>
-                  <option value="Notification">Notification</option>
-                </select>
-                <input
-                  type="text"
-                  aria-label={`Action ${idx + 1} target`}
-                  className={`${inputClass} sm:col-span-3`}
-                  placeholder="Target"
-                  value={act.targetLabel}
-                  onChange={(e) => {
-                    const next = [...form.actions];
-                    next[idx] = { ...next[idx], targetLabel: e.target.value };
-                    setForm({ ...form, actions: next });
-                  }}
-                />
-                <input
-                  type="text"
-                  aria-label={`Action ${idx + 1} parameter`}
-                  className={`${inputClass} sm:col-span-4`}
-                  placeholder="Action detail"
-                  value={act.parameter}
-                  onChange={(e) => {
-                    const next = [...form.actions];
-                    next[idx] = { ...next[idx], parameter: e.target.value };
-                    setForm({ ...form, actions: next });
-                  }}
-                />
-                <button
-                  type="button"
-                  aria-label="Remove action"
-                  disabled={form.actions.length === 1}
-                  onClick={() => setForm({ ...form, actions: form.actions.filter((_, i) => i !== idx) })}
-                  className="p-2 text-slate-400 hover:text-rose-600 disabled:opacity-30 sm:col-span-1 justify-self-center"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
+          <ActionEditor devices={devices} actions={form.actions} onChange={(actions) => setForm({ ...form, actions })} />
 
           {formError && <p className="text-xs text-rose-600">{formError}</p>}
           <div className="flex justify-end gap-2 pt-2">
@@ -452,7 +225,7 @@ export function AutomationsModule() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete automation rule?"
-        message={`Delete "${deleteTarget?.name}" from local demo state?`}
+        message={`Delete "${deleteTarget?.name}" and its triggers and actions?`}
         confirmLabel="Delete"
         destructive
         onCancel={() => setDeleteTarget(null)}
